@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Print a short digest: recent log entries, open proposals, pending decisions.
+
+Usage: scripts/digest [--days N]   (default 7)
+Output goes to stdout only; nothing is written or sent.
+"""
+import datetime as dt
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WIKI = ROOT / "wiki"
+
+
+def main():
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__)
+        return 0
+    days = 7
+    if "--days" in sys.argv:
+        days = int(sys.argv[sys.argv.index("--days") + 1])
+    since = dt.date.today() - dt.timedelta(days=days)
+    print(f"# Digest since {since}\n\n## Log")
+    log = (WIKI / "log.md").read_text()
+    shown = 0
+    for m in re.finditer(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] (.+)$", log):
+        if dt.date.fromisoformat(m.group(1)) >= since:
+            print(f"- {m.group(1)} {m.group(2)}")
+            shown += 1
+    print("- (no entries)" if not shown else "")
+    print("## Open proposals")
+    props = [p for p in sorted((WIKI / "proposals").glob("*.md"))
+             if p.name != "README.md" and re.search(r"(?m)^status:\s*proposed", p.read_text())]
+    print("\n".join(f"- {p.name}" for p in props) or "- (none)")
+    status = (WIKI / "status.md").read_text()
+    print(f"\n## Pending owner decisions: {len(re.findall(r'\| PENDING \|', status))}")
+    print(f"\n## Sources registered: {len(re.findall(r'(?m)^\| SRC-', (WIKI / 'sources.md').read_text()))}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

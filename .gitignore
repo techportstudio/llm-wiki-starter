@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+
+# Private raw material (PENDING owner decision on what else in raw/ is committed)
+raw/private/
+
+# Build caches and temp files
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+.cache/
+tmp/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

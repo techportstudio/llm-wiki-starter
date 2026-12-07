@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Git pre-commit hook: blocks committing .env files, key files and likely secrets.
+# Installed only by: scripts/setup-security --install-pre-commit
+set -u
+fail=0
+files=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$files" ] && exit 0
+
+while IFS= read -r f; do
+  case "$f" in
+    .env.example) ;;
+    .env|.env.*|*/.env|*/.env.*|*.pem|*.key|*.p12|*.pfx|secrets/*)
+      echo "pre-commit: refusing to commit secret-like file: $f" >&2; fail=1 ;;
+  esac
+done <<< "$files"
+
+pattern='(AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+while IFS= read -r f; do
+  [ -f "$f" ] || continue
+  if git show ":$f" 2>/dev/null | grep -Eq "$pattern"; then
+    echo "pre-commit: possible secret in $f (value not shown)" >&2; fail=1
+  fi
+done <<< "$files"
+
+[ "$fail" -eq 0 ] || { echo "Commit blocked. See rules/incident.md if a real key was exposed." >&2; exit 1; }
+exit 0

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Check secret protection and report which controls are actually in place.
+# Read-only by default. Never prints secret values.
+#
+# Usage: scripts/setup-security [--install-pre-commit] [--help]
+set -uo pipefail
+exec </dev/null
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+INSTALL=0
+for a in "$@"; do case "$a" in
+  --install-pre-commit) INSTALL=1 ;;
+  -h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "unknown option: $a" >&2; exit 1 ;;
+esac; done
+
+ok()   { printf '  [ OK ] %s\n' "$*"; }
+warn() { printf '  [WARN] %s\n' "$*"; issues=$((issues+1)); }
+info() { printf '  [INFO] %s\n' "$*"; }
+issues=0
+echo "Security check: $ROOT ($(date +%Y-%m-%d))"
+
+echo "1. Ignore rules"
+for p in .env .env.local secrets/x.txt raw/private/x.pdf id.pem; do
+  if [ -d .git ] && command -v git >/dev/null; then
+    if git check-ignore -q "$p"; then ok "$p is ignored (tested with git check-ignore)"
+    else warn "$p is NOT ignored"; fi
+  else
+    case "$p" in .env.local) pat='.env.*' ;; id.pem) pat='*.pem' ;; secrets/*) pat='secrets/' ;;
+      raw/private/*) pat='raw/private/' ;; *) pat="$p" ;; esac
+    grep -qxF "$pat" .gitignore \
+      && info "$p listed in .gitignore (not a Git repo, so not tested)" \
+      || warn "$p not found in .gitignore"
+  fi
+done
+if [ -d .git ] && git ls-files --error-unmatch .env >/dev/null 2>&1; then
+  warn ".env is TRACKED by Git. Follow rules/incident.md."
+fi
+
+echo "2. Secret pattern scan (basic patterns, not a full scanner)"
+pattern='(AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+hits=$(grep -rIlE "$pattern" --exclude-dir=.git --exclude-dir=node_modules --exclude=.env \
+       --exclude=setup-security --exclude=pre-commit . 2>/dev/null || true)
+if [ -n "$hits" ]; then
+  while IFS= read -r h; do warn "possible secret in $h (value not shown)"; done <<< "$hits"
+else ok "no matches in tracked folders"; fi
+if command -v gitleaks >/dev/null; then info "gitleaks found; consider: gitleaks detect --no-banner"
+else info "no dedicated scanner (e.g. gitleaks) installed"; fi
+
+echo "3. Pre-commit hook"
+if [ -d .git ]; then
+  if [ "$INSTALL" -eq 1 ]; then
+    if [ -e .git/hooks/pre-commit ] && ! cmp -s .git/hooks/pre-commit scripts/hooks/pre-commit; then
+      warn "a different .git/hooks/pre-commit exists; not overwritten"
+    else
+      cp scripts/hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+      ok "installed .git/hooks/pre-commit"
+    fi
+  fi
+  if cmp -s .git/hooks/pre-commit scripts/hooks/pre-commit 2>/dev/null; then
+    ok "kit pre-commit hook installed (test it, then record in rules/controls.md)"
+  else info "kit pre-commit hook not installed (use --install-pre-commit)"; fi
+else info "not a Git repository; pre-commit hook not applicable"; fi
+
+echo "4. Agent hooks"
+if [ -f .claude/settings.json ] && grep -q protect-paths .claude/settings.json; then
+  info ".claude/settings.json references protect-paths; test it before marking enforced"
+else info "no agent path-protection hook configured (see examples/README.md)"; fi
+info "lnk approval hooks: not provided by this kit"
+
+echo
+echo "Result: $issues warning(s). Only record a control as enforced in rules/controls.md"
+echo "after you have tested it; paste the command and result as evidence."
+[ "$issues" -eq 0 ]

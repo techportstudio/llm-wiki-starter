@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Create a new project from this starter kit. Never prompts; never reads stdin.
+#
+# Usage: scripts/new-project [--name|-n NAME] [--type|-t TYPE] [--owner|-o OWNER]
+#                            [--dest|-d DIR] [--git] [--non-interactive|-y] [--help|-h]
+#        scripts/new-project NAME [TYPE] [OWNER]      (positional form)
+# Env fallbacks: PROJECT_NAME, PROJECT_TYPE, OWNER_NAME, PROJECT_DEST, NON_INTERACTIVE
+# Defaults:      my-new-project, general-software, "System Owner", ./<name>
+#
+# Safety: refuses to write into a non-empty destination (exits 1, never overwrites).
+set -euo pipefail
+exec </dev/null   # guarantee no interactive input
+
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+die() { echo "new-project: $*" >&2; exit 1; }
+
+NAME="${PROJECT_NAME:-}"; TYPE="${PROJECT_TYPE:-}"; OWNER="${OWNER_NAME:-}"
+DEST="${PROJECT_DEST:-}"; GIT_INIT=0
+# NON_INTERACTIVE is accepted for compatibility; this script is always non-interactive.
+if [ "${NON_INTERACTIVE:-true}" = "false" ]; then
+  echo "new-project: NON_INTERACTIVE=false ignored; interactive mode is not supported." >&2
+fi
+
+positional=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -n|--name)  [ $# -ge 2 ] || die "$1 needs a value"; NAME="$2"; shift 2 ;;
+    -t|--type)  [ $# -ge 2 ] || die "$1 needs a value"; TYPE="$2"; shift 2 ;;
+    -o|--owner) [ $# -ge 2 ] || die "$1 needs a value"; OWNER="$2"; shift 2 ;;
+    -d|--dest)  [ $# -ge 2 ] || die "$1 needs a value"; DEST="$2"; shift 2 ;;
+    --name=*)  NAME="${1#*=}"; shift ;;
+    --type=*)  TYPE="${1#*=}"; shift ;;
+    --owner=*) OWNER="${1#*=}"; shift ;;
+    --dest=*)  DEST="${1#*=}"; shift ;;
+    -y|--non-interactive) shift ;;
+    --git) GIT_INIT=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; positional+=("$@"); break ;;
+    -*) die "unknown option: $1 (see --help)" ;;
+    *) positional+=("$1"); shift ;;
+  esac
+done
+[ -z "$NAME" ]  && [ ${#positional[@]} -ge 1 ] && NAME="${positional[0]}"
+[ -z "$TYPE" ]  && [ ${#positional[@]} -ge 2 ] && TYPE="${positional[1]}"
+[ -z "$OWNER" ] && [ ${#positional[@]} -ge 3 ] && OWNER="${positional[2]}"
+
+NAME="${NAME:-my-new-project}"
+TYPE="${TYPE:-general-software}"
+OWNER="${OWNER:-System Owner}"
+
+[[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "name must use letters, digits, '.', '_' or '-': $NAME"
+for v in "$TYPE" "$OWNER"; do
+  [[ "$v" == *$'\n'* ]] && die "values must be a single line"
+  [[ "$v" == *'"'* ]] && die "values must not contain double quotes"
+done
+
+KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DEST="${DEST:-$PWD/$NAME}"
+mkdir -p "$(dirname "$DEST")"
+DEST="$(cd "$(dirname "$DEST")" && pwd)/$(basename "$DEST")"
+
+case "$DEST/" in "$KIT_ROOT"/*) die "destination must be outside the kit folder: $DEST" ;; esac
+if [ -e "$DEST" ] && [ -n "$(ls -A "$DEST" 2>/dev/null)" ]; then
+  die "destination exists and is not empty: $DEST (nothing changed)"
+fi
+
+TODAY="$(date +%Y-%m-%d)"
+mkdir -p "$DEST"
+
+# Copy the kit, leaving out VCS data, secrets, caches and kit-only files.
+( cd "$KIT_ROOT" && find . -type f \
+    ! -path './.git/*' ! -name '.env' ! -path './raw/private/*' \
+    ! -path '*/node_modules/*' ! -path '*/__pycache__/*' ! -name 'README-KIT.md' \
+    ! -name '*.zip' -print0 ) |
+while IFS= read -r -d '' f; do
+  mkdir -p "$DEST/$(dirname "$f")"
+  cp -p "$KIT_ROOT/$f" "$DEST/$f"
+done
+mkdir -p "$DEST/raw/private" && touch "$DEST/raw/private/.gitkeep"
+
+# Fill placeholders. Escape characters that are special in sed replacements.
+esc() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
+N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
+grep -rlI --exclude-dir=scripts '{{' "$DEST" 2>/dev/null | while IFS= read -r f; do
+  sed -e "s|{{PROJECT_NAME}}|$N|g" -e "s|{{PROJECT_TYPE}}|$T|g" \
+      -e "s|{{OWNER_NAME}}|$O|g" -e "s|{{CREATED_DATE}}|$D|g" "$f" > "$f.tmp.$$"
+  cat "$f.tmp.$$" > "$f" && rm -f "$f.tmp.$$"
+done
+chmod +x "$DEST"/scripts/new-project "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
+         "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
+         "$DEST"/scripts/hooks/* 2>/dev/null || true
+
+if [ "$GIT_INIT" -eq 1 ]; then
+  command -v git >/dev/null || die "--git given but git is not installed"
+  git -C "$DEST" init -q
+  echo "Initialized empty Git repository (no commit made)."
+fi
+
+cat <<MSG
+Created project "$NAME" ($TYPE) for $OWNER at:
+  $DEST
+Next steps (owner):
+  1. Review pending decisions in wiki/status.md.
+  2. Run scripts/setup-security to check secret protection.
+  3. Drop sources into raw/ and ask your agent to ingest them (prompts/ingest.md).
+MSG

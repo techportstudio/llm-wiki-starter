@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Rebuild the auto page lists in wiki/index.md (between the AUTO PAGES markers).
+
+Usage: scripts/build-index            show the new section (no changes)
+       scripts/build-index --apply    write it into wiki/index.md
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WIKI = ROOT / "wiki"
+BEGIN, END = "<!-- BEGIN AUTO PAGES -->", "<!-- END AUTO PAGES -->"
+
+
+def title(p):
+    t = p.read_text(errors="replace")
+    m = re.search(r"(?m)^title:\s*(.+)$", t) or re.search(r"(?m)^# (.+)$", t)
+    return m.group(1).strip() if m and m.group(1).strip() else p.stem
+
+
+def section(folder, heading):
+    files = sorted((WIKI / folder).glob("*.md"))
+    lines = [f"## {heading}"]
+    lines += [f"- [{title(f)}]({folder}/{f.name})" for f in files] or ["(none yet)"]
+    return "\n".join(lines)
+
+
+def main():
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__)
+        return 0
+    block = f"{BEGIN}\n{section('sources', 'Source pages')}\n\n{section('topics', 'Topic pages')}\n{END}"
+    idx = WIKI / "index.md"
+    text = idx.read_text()
+    if BEGIN not in text or END not in text:
+        print("wiki/index.md has no AUTO PAGES markers; add them, then re-run.", file=sys.stderr)
+        return 1
+    new = re.sub(re.escape(BEGIN) + r".*?" + re.escape(END), lambda _: block, text, flags=re.S)
+    if "--apply" in sys.argv:
+        if new != text:
+            idx.write_text(new)
+            print("Updated wiki/index.md")
+        else:
+            print("wiki/index.md already up to date")
+    else:
+        print(block)
+        print("\n(dry run; use --apply to write)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Write an upward registration proposal for the central Second Brain inbox.
+# Only writes inside wiki/proposals/ unless --inbox DIR is given (a local folder).
+# Never sends anything over the network. Never pulls central content down.
+#
+# Usage: scripts/register-project [--inbox DIR] [--summary TEXT] [--help]
+set -euo pipefail
+exec </dev/null
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+INBOX=""; SUMMARY="(owner to fill in: one neutral sentence, no private details)"
+while [ $# -gt 0 ]; do case "$1" in
+  --inbox) INBOX="$2"; shift 2 ;;
+  --summary) SUMMARY="$2"; shift 2 ;;
+  -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "unknown option: $1" >&2; exit 1 ;;
+esac; done
+case "$INBOX" in http://*|https://*|*://*) echo "register-project: --inbox must be a local folder, not a URL" >&2; exit 1 ;; esac
+
+val() { grep -E "^  $1:" config.yaml | head -1 | sed -E 's/^[^:]+: *"?([^"#]*)"?.*/\1/' | sed 's/ *$//'; }
+NAME="$(val name)"; TYPE="$(val type)"; OWNER="$(val owner)"; TODAY="$(date +%Y-%m-%d)"
+FILE="wiki/proposals/$TODAY-upward-register-$NAME.md"
+[ -e "$FILE" ] && { echo "exists, not overwritten: $FILE"; exit 0; }
+cat > "$FILE" <<MD
+---
+kind: upward
+status: proposed
+date: $TODAY
+---
+# Register project: $NAME
+
+- Project: $NAME
+- Type: $TYPE
+- Owner: $OWNER
+- Summary: $SUMMARY
+
+Shares only the fields above. No voice, code, sources or private details.
+MD
+echo "Wrote $FILE (status: proposed). Review it before sharing."
+if [ -n "$INBOX" ]; then
+  [ -d "$INBOX" ] || { echo "inbox folder not found: $INBOX" >&2; exit 1; }
+  cp -n "$FILE" "$INBOX/" && echo "Copied to $INBOX/ (upward only)."
+fi

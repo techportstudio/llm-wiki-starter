@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Wiki lint: reports problems and proposes repairs. Never rewrites content.
+
+Usage: scripts/lint                     full report (exit 1 if errors found)
+       scripts/lint --stale-only        pages not updated for stale_flag_after_days
+       scripts/lint --archive-log [--apply]
+                                        list (or move to wiki/archive/) log entries
+                                        older than log_archive_after_days
+"""
+import datetime as dt
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WIKI = ROOT / "wiki"
+TODAY = dt.date.today()
+DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+SKIP_DIRS = {"_templates", "archive"}
+
+
+def cfg(key, default):
+    try:
+        for line in (ROOT / "config.yaml").read_text().splitlines():
+            m = re.match(rf"\s*{key}:\s*(\d+)", line)
+            if m:
+                return int(m.group(1))
+    except OSError:
+        pass
+    return default
+
+
+MAX_PAGE = cfg("max_page_lines", 150)
+MAX_RULES = cfg("max_rulebook_lines", 100)
+LOG_DAYS = cfg("log_archive_after_days", 30)
+STALE_DAYS = cfg("stale_flag_after_days", 90)
+
+
+def pages():
+    for p in sorted(WIKI.rglob("*.md")):
+        if not SKIP_DIRS.intersection(p.relative_to(WIKI).parts):
+            yield p
+
+
+def front(text):
+    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    out = {}
+    if m:
+        for line in m.group(1).splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                out[k.strip()] = v.strip()
+    return out
+
+
+def body(text):
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    return re.sub(r"`[^`\n]*`", "", text)
+
+
+def updated(p, text):
+    m = DATE_RE.search(front(text).get("updated", ""))
+    if m:
+        try:
+            return dt.date.fromisoformat(m.group(1))
+        except ValueError:
+            pass
+    return dt.date.fromtimestamp(p.stat().st_mtime)
+
+
+def rel(p):
+    return p.relative_to(ROOT).as_posix()
+
+
+def stale_report():
+    found = 0
+    for p in pages():
+        t = p.read_text(errors="replace")
+        age = (TODAY - updated(p, t)).days
+        if age > STALE_DAYS:
+            found += 1
+            print(f"  REVIEW {rel(p)}: not updated for {age} days. Check against newer sources.")
+    if not found:
+        print(f"  No pages older than {STALE_DAYS} days.")
+
+
+def archive_log(apply):
+    log = WIKI / "log.md"
+    text = log.read_text()
+    parts = re.split(r"(?m)^(?=## \[)", text)
+    head, entries = parts[0], parts[1:]
+    old, keep = [], []
+    for e in entries:
+        m = re.match(r"## \[(\d{4}-\d{2}-\d{2})\]", e)
+        d = dt.date.fromisoformat(m.group(1)) if m else TODAY
+        (old if (TODAY - d).days > LOG_DAYS else keep).append((d, e))
+    if not old:
+        print(f"  No log entries older than {LOG_DAYS} days.")
+        return
+    print(f"  {len(old)} log entr{'y' if len(old) == 1 else 'ies'} older than {LOG_DAYS} days.")
+    if not apply:
+        return
+    by_year = {}
+    for d, e in old:
+        by_year.setdefault(d.year, []).append(e)
+    (WIKI / "archive").mkdir(exist_ok=True)
+    for year, es in by_year.items():
+        dest = WIKI / "archive" / f"log-{year}.md"
+        prefix = "" if dest.exists() else f"# Log archive {year}\n\n"
+        with dest.open("a") as fh:
+            fh.write(prefix + "".join(x if x.endswith("\n") else x + "\n" for x in es))
+    log.write_text(head + "".join(e for _, e in keep))
+    print("  Moved to wiki/archive/ (nothing deleted).")
+
+
+def full():
+    errors, warns = [], []
+    rb = ROOT / "AGENTS.md"
+    if rb.exists():
+        n = len(rb.read_text().splitlines())
+        if n > MAX_RULES:
+            errors.append(f"AGENTS.md has {n} lines (limit {MAX_RULES}). Propose a trim.")
+    else:
+        errors.append("AGENTS.md is missing.")
+
+    all_pages = list(pages())
+    inbound = {p.resolve(): 0 for p in all_pages}
+    titles = {}
+    sources_index = (WIKI / "sources.md").read_text() if (WIKI / "sources.md").exists() else ""
+
+    for p in all_pages:
+        t = p.read_text(errors="replace")
+        r = rel(p)
+        n = len(t.splitlines())
+        if n > MAX_PAGE:
+            errors.append(f"{r}: {n} lines (limit {MAX_PAGE}). Propose a split.")
+        fm = front(t)
+        if p.parent == WIKI or p.parent.name in ("topics", "sources"):
+            if "updated" not in fm:
+                warns.append(f"{r}: no 'updated' date in front matter.")
+        for target in LINK_RE.findall(body(t)):
+            if re.match(r"^[a-z]+:", target) or target.startswith("#"):
+                continue
+            dest = (p.parent / target.split("#")[0]).resolve()
+            if not dest.exists():
+                errors.append(f"{r}: broken link -> {target}")
+            elif dest in inbound and dest != p.resolve():
+                inbound[dest] += 1
+        key = re.sub(r"[^a-z0-9]", "", (fm.get("title") or p.stem).lower())
+        if p.parent.name == "topics":
+            titles.setdefault(key, []).append(r)
+            if "../sources/" not in t:
+                warns.append(f"{r}: topic page has no source links.")
+            in_facts = False
+            for line in t.splitlines():
+                if line.startswith("## "):
+                    in_facts = line.lower().startswith("## facts")
+                elif in_facts and line.lstrip().startswith("- ") and "<fact>" not in line:
+                    if "](" not in line:
+                        warns.append(f"{r}: unsupported fact (no source link): {line.strip()[:70]}")
+                    elif not DATE_RE.search(line):
+                        warns.append(f"{r}: undated fact: {line.strip()[:70]}")
+            dm = re.search(r"(?ms)^## Disputed.*?\n(.*?)(?=^## |\Z)", t)
+            if dm and re.search(r"^- (?!<claim)", dm.group(1), re.M):
+                warns.append(f"{r}: has disputed claims; owner review suggested.")
+        if p.parent.name == "sources":
+            sid = fm.get("id") or p.stem.split("-", 2)[0:2]
+            sid = sid if isinstance(sid, str) else "-".join(sid)
+            if sid and sid not in sources_index:
+                errors.append(f"{r}: source {sid} is not registered in wiki/sources.md")
+
+    for key, rs in titles.items():
+        if len(rs) > 1:
+            warns.append(f"possible duplicate topics: {', '.join(rs)}")
+    for p, count in inbound.items():
+        pr = Path(p)
+        if count == 0 and pr.name not in ("index.md", "log.md") and pr.parent.name != "proposals":
+            warns.append(f"{rel(pr)}: orphan page (no links point to it).")
+
+    raw = ROOT / "raw"
+    for f in sorted(raw.rglob("*")) if raw.exists() else []:
+        if f.is_file() and f.name not in ("README.md", ".gitkeep") and "private" not in f.relative_to(raw).parts[:1]:
+            if rel(f) not in sources_index:
+                warns.append(f"{rel(f)}: not registered in wiki/sources.md (needs ingest).")
+
+    print(f"Wiki lint {TODAY}: {len(errors)} error(s), {len(warns)} warning(s)")
+    for e in errors:
+        print(f"  ERROR {e}")
+    for w in warns:
+        print(f"  WARN  {w}")
+    print("\nStale pages:")
+    stale_report()
+    print("\nLint proposes repairs only. Record accepted fixes in wiki/log.md.")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        print(__doc__)
+        sys.exit(0)
+    if "--stale-only" in args:
+        stale_report()
+    elif "--archive-log" in args:
+        archive_log("--apply" in args)
+    else:
+        sys.exit(full())

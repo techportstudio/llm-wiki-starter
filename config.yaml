@@ -1,0 +1,52 @@
+# Tool-neutral project configuration. Read by agents and scripts.
+# Values in {{...}} are filled by scripts/new-project.
+project:
+  name: "{{PROJECT_NAME}}"
+  type: "{{PROJECT_TYPE}}"
+  owner: "{{OWNER_NAME}}"
+  created: "{{CREATED_DATE}}"
+  kit_version: "0.1.0"
+
+paths:
+  rulebook: AGENTS.md
+  wiki: wiki
+  raw: raw
+  sources_index: wiki/sources.md
+  proposals: wiki/proposals
+  output: output
+
+wiki:
+  max_page_lines: 150
+  max_rulebook_lines: 100
+  source_id_prefix: "SRC-"
+  log_archive_after_days: 30
+  stale_flag_after_days: 90   # flag for review only; age is not proof a page is wrong
+
+# Step adapters: which tool or provider handles each workflow step.
+# "manual" means the agent does it in chat with no external service.
+# Enabling anything other than manual needs owner approval (see wiki/status.md).
+steps:
+  ingest: manual
+  query: manual
+  lint: scripts/lint
+  index: scripts/build-index
+  cleanup: scripts/cleanup
+  digest: scripts/digest
+
+# Provider slots. Leave disabled until the owner approves. Key NAMES only, values go in .env.
+providers: {}
+#  example_llm:
+#    enabled: false
+#    env_key: EXAMPLE_API_KEY
+
+central_inbox:
+  # Local folder path of the Second Brain inbox. Upward-only, via proposal files.
+  path: ""          # PENDING: owner to set
+  auto_sync_down: false   # must stay false
+
+decisions_pending:  # see wiki/status.md
+  - scope
+  - privacy_of_raw
+  - retention
+  - integrations
+  - conventions

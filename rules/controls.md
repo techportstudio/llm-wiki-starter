@@ -1,0 +1,18 @@
+# Controls register: policy versus enforced (PROTECTED)
+
+A control is **enforced** only after it is installed AND checked, with a date and
+evidence. Until then it is **policy**: a written rule agents are asked to follow.
+Update this table only with evidence (command run and result).
+
+| Control | Rule | Kit provides | Status | Installed / checked | Evidence |
+|---|---|---|---|---|---|
+| `.env` and key files git-ignored | S1, S2 | `.gitignore` | Policy until tested | | `scripts/setup-security` checks it |
+| Pre-commit secret and `.env` check | S2 | `scripts/hooks/pre-commit` | Not installed | | `scripts/setup-security --install-pre-commit` |
+| Secret pattern scan of wiki/raw/src | S2 | `scripts/setup-security` | Manual, on demand | | Pattern list is basic, not a full scanner |
+| Agent hook blocking edits to rules/, skills/, raw/ | Protected files | `examples/claude-settings.example.json` + `scripts/hooks/protect-paths` | Not installed | | Copy to `.claude/settings.json`, then test |
+| `lnk` approval hooks (`lnk approve <id>`) | Hard stop | Nothing | Not available | | Tool not identified; see status.md |
+| Branch protection | Hard stop | Nothing | Not configured | | Needs a Git host and owner action |
+| Prompt injection defense | S3 | AGENTS.md rule 5 | Policy only | | No technical filter |
+| Exfiltration guard | S4 | AGENTS.md rule 6 | Policy only | | No network control |
+| Package and execution approval | S5, S6 | AGENTS.md rule 3 | Policy only | | Depends on the agent tool's own permission settings |
+| No downward sync | S9 | `central_inbox.auto_sync_down: false` | Policy only | | No script syncs down |

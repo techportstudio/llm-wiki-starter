@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Monthly maintenance. Report-only unless --apply is given.
+#   - lists log entries older than 30 days (--apply moves them to wiki/archive/, nothing deleted)
+#   - flags pages not updated for 90 days (for review; age is not proof of error)
+#   - checks secret exclusion (scripts/setup-security)
+#   - rebuilds the page lists in wiki/index.md (--apply)
+#
+# Usage: scripts/cleanup [--apply] [--help]
+set -uo pipefail
+exec </dev/null
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+APPLY=""
+for a in "$@"; do case "$a" in
+  --apply) APPLY="--apply" ;;
+  -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "unknown option: $a" >&2; exit 1 ;;
+esac; done
+echo "== Log archive =="; python3 scripts/lint --archive-log $APPLY
+echo; echo "== Stale pages =="; python3 scripts/lint --stale-only
+echo; echo "== Secrets =="; scripts/setup-security || true
+echo; echo "== Index =="; python3 scripts/build-index $APPLY
+[ -z "$APPLY" ] && echo && echo "Report only. Re-run with --apply after owner review."
+exit 0
