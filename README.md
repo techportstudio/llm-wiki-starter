@@ -1,6 +1,6 @@
 # LLM Wiki Starter Kit (v0.4.5)
 
-What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+Questions? See the [FAQ](FAQ.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Why use this kit
 

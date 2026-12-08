@@ -23,7 +23,7 @@ grep -rq '{{PROJECT_NAME}}' AGENTS.md config.yaml && fail "placeholders not fill
 ls wiki/proposals/*-register.md >/dev/null || fail "registration draft missing"
 [ -f .claude/skills/ingest-source/SKILL.md ] || fail "Claude skill not synced"
 [ -f .agents/skills/ingest-source/SKILL.md ] || fail "Codex/Gemini skill not synced"
-[ ! -e scripts/new-project ] && [ ! -e scripts/upgrade-project ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] || fail "kit-only files copied"
+[ ! -e scripts/new-project ] && [ ! -e scripts/upgrade-project ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] || fail "kit-only files copied"
 
 step "lint, index, digest, search, doctor"
 out="$($PY scripts/lint)"; grep -q ' 0 error(s)' <<<"$out" || fail "lint errors"
