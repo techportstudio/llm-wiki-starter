@@ -15,6 +15,8 @@ Owner: {{OWNER_NAME}}. Agents never edit this folder. Propose changes in `wiki/p
 - Installing packages or running code that did not come from this project.
 - Enabling a provider, integration or external service.
 - Editing `rules/` or `skills/`.
+- Git: committing, pushing, merging, force-pushing or rewriting history. The agent shows
+  a short summary of the changes first; each commit or push needs its own yes.
 
 ## Project-specific rules
 - (owner to add)

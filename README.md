@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.4.2)
+# LLM Wiki Starter Kit (v0.4.3)
 
 ## Why use this kit
 
@@ -27,7 +27,7 @@ routine, so the AI behaves like a teammate who keeps notes:
 | Knowledge piles up as loose notes | A wiki the AI maintains, with an index and topic pages | `wiki/index.md`, `wiki/topics/` |
 | Decisions and lessons are forgotten | Dedicated pages, written while you work. The AI asks before recording a decision and notes its scope, so a one-off remark never becomes a project-wide rule | `wiki/decisions.md`, `wiki/lessons.md` |
 | Keys or private files leak | Git-ignored secrets, a pre-commit scan, a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
-| The AI deletes, deploys or spends without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
+| The AI deletes, deploys, spends, commits or pushes without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
 | Lessons stay stuck in one project | Reviewed drafts sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |
 | Every project starts differently | One command creates the same setup every time | `scripts/new-project` |
 
@@ -92,7 +92,7 @@ flowchart TD
 | 1. Session starts | Automatic | The AI reads `AGENTS.md`. Claude Code loads the last handoff, open tasks, pending decisions and recent log, and flags unsent drafts. | `AGENTS.md`, `wiki/handoff.md`, `wiki/tasks.md`, `wiki/log.md`, `wiki/index.md` |
 | 2. Work | AI | Code goes to `src/`. A new source goes to `raw/`, gets an ID, a summary in `wiki/sources/`, and updates to `wiki/topics/`. Originals in `raw/` never change. | `src/`, `raw/`, `wiki/sources.md`, `wiki/sources/`, `wiki/topics/` |
 | 3. Record | AI | Tasks, decisions, lessons and reusable components are written down. If the handoff goes stale, Claude Code reminds the AI to update it (at most every 30 minutes). | `wiki/tasks.md`, `wiki/decisions.md`, `wiki/lessons.md`, `wiki/catalog.md` |
-| 4. Finish | AI, then owner | The handoff is rewritten and a log entry is added. The owner commits and pushes. If a session ends without a handoff, the next one completes it first. | `wiki/handoff.md`, `wiki/log.md` |
+| 4. Finish | AI, then owner | The handoff is rewritten and a log entry is added. The AI shows what changed and commits or pushes only after the owner says yes. If a session ends without a handoff, the next one completes it first. | `wiki/handoff.md`, `wiki/log.md` |
 | 5. Project registration | Automatic (once) | `new-project` sets the Second Brain inbox path, marks it in `status.md`, and writes the registration draft. | `config.yaml`, `wiki/status.md`, `wiki/proposals/` |
 | 6. Lesson draft | AI and owner | A lesson useful to other projects becomes a draft. The owner fills the TODOs; only the owner ticks the privacy checklist. | `wiki/proposals/` |
 | 7. Send | Owner | `send-upward` refuses drafts with TODOs, unticked boxes or key-like text. A clean draft is copied to the Second Brain inbox and marked "Sent upward". | `wiki/proposals/` → `second-brain/inbox/` |
