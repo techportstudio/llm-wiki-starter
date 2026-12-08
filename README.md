@@ -1,6 +1,6 @@
 # LLM Wiki Starter Kit (v0.4.5)
 
-Questions? See the [FAQ](FAQ.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+Questions? See the [FAQ](FAQ.md). Every folder and file explained: [STRUCTURE.md](STRUCTURE.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Why use this kit
 
@@ -37,7 +37,8 @@ routine, so the AI behaves like a teammate who keeps notes:
 ### Folder architecture
 
 Every project created from this kit has the same layout. The numbers show which workflow
-steps (below) use each part.
+steps (below) use each part. The main parts are shown here; [STRUCTURE.md](STRUCTURE.md)
+lists every folder and file, with who writes each one.
 
 ```text
 project-name/
