@@ -1,0 +1,6 @@
+# Keep Unix line endings on shell and Python scripts, even on Windows checkouts.
+# Scripts in scripts/ have no extension, so they are matched by folder.
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+scripts/** text eol=lf

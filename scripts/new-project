@@ -11,11 +11,10 @@
 set -euo pipefail
 exec </dev/null   # guarantee no interactive input
 
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "new-project: $*" >&2; exit 1; }
 
-NAME="${PROJECT_NAME:-}"; TYPE="${PROJECT_TYPE:-}"; OWNER="${OWNER_NAME:-}"
-DEST="${PROJECT_DEST:-}"; GIT_INIT=0
+F_NAME=""; F_TYPE=""; F_OWNER=""; DEST="${PROJECT_DEST:-}"; GIT_INIT=0
 # NON_INTERACTIVE is accepted for compatibility; this script is always non-interactive.
 if [ "${NON_INTERACTIVE:-true}" = "false" ]; then
   echo "new-project: NON_INTERACTIVE=false ignored; interactive mode is not supported." >&2
@@ -24,13 +23,13 @@ fi
 positional=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    -n|--name)  [ $# -ge 2 ] || die "$1 needs a value"; NAME="$2"; shift 2 ;;
-    -t|--type)  [ $# -ge 2 ] || die "$1 needs a value"; TYPE="$2"; shift 2 ;;
-    -o|--owner) [ $# -ge 2 ] || die "$1 needs a value"; OWNER="$2"; shift 2 ;;
+    -n|--name)  [ $# -ge 2 ] || die "$1 needs a value"; F_NAME="$2"; shift 2 ;;
+    -t|--type)  [ $# -ge 2 ] || die "$1 needs a value"; F_TYPE="$2"; shift 2 ;;
+    -o|--owner) [ $# -ge 2 ] || die "$1 needs a value"; F_OWNER="$2"; shift 2 ;;
     -d|--dest)  [ $# -ge 2 ] || die "$1 needs a value"; DEST="$2"; shift 2 ;;
-    --name=*)  NAME="${1#*=}"; shift ;;
-    --type=*)  TYPE="${1#*=}"; shift ;;
-    --owner=*) OWNER="${1#*=}"; shift ;;
+    --name=*)  F_NAME="${1#*=}"; shift ;;
+    --type=*)  F_TYPE="${1#*=}"; shift ;;
+    --owner=*) F_OWNER="${1#*=}"; shift ;;
     --dest=*)  DEST="${1#*=}"; shift ;;
     -y|--non-interactive) shift ;;
     --git) GIT_INIT=1; shift ;;
@@ -40,24 +39,38 @@ while [ $# -gt 0 ]; do
     *) positional+=("$1"); shift ;;
   esac
 done
-[ -z "$NAME" ]  && [ ${#positional[@]} -ge 1 ] && NAME="${positional[0]}"
-[ -z "$TYPE" ]  && [ ${#positional[@]} -ge 2 ] && TYPE="${positional[1]}"
-[ -z "$OWNER" ] && [ ${#positional[@]} -ge 3 ] && OWNER="${positional[2]}"
+[ ${#positional[@]} -le 3 ] || die "too many arguments: expected at most NAME TYPE OWNER (see --help)"
+if [ ${#positional[@]} -gt 0 ] && [ -n "$F_NAME$F_TYPE$F_OWNER" ]; then
+  die "use either --name/--type/--owner or positional NAME TYPE OWNER, not both"
+fi
 
-NAME="${NAME:-my-new-project}"
-TYPE="${TYPE:-general-software}"
-OWNER="${OWNER:-System Owner}"
+# Priority: flags or positional arguments, then environment, then defaults.
+NAME="${F_NAME:-${positional[0]:-${PROJECT_NAME:-my-new-project}}}"
+TYPE="${F_TYPE:-${positional[1]:-${PROJECT_TYPE:-general-software}}}"
+OWNER="${F_OWNER:-${positional[2]:-${OWNER_NAME:-System Owner}}}"
 
 [[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "name must use letters, digits, '.', '_' or '-': $NAME"
 for v in "$TYPE" "$OWNER"; do
   [[ "$v" == *$'\n'* ]] && die "values must be a single line"
   [[ "$v" == *'"'* ]] && die "values must not contain double quotes"
 done
+if [ "$GIT_INIT" -eq 1 ]; then
+  command -v git >/dev/null || die "--git given but git is not installed (nothing changed)"
+fi
 
-KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEST="${DEST:-$PWD/$NAME}"
-mkdir -p "$(dirname "$DEST")"
-DEST="$(cd "$(dirname "$DEST")" && pwd)/$(basename "$DEST")"
+# Absolute physical path, without creating anything: resolve the nearest existing
+# ancestor with pwd -P (follows symlinks) and append the parts that do not exist yet.
+abs_path() {
+  local p="$1" rest=""
+  case "$p" in /*|[A-Za-z]:*) ;; *) p="$PWD/$p" ;; esac
+  while [ ! -d "$p" ]; do
+    rest="/$(basename "$p")$rest"
+    p="$(dirname "$p")"
+  done
+  printf '%s%s' "$(cd "$p" && pwd -P)" "$rest"
+}
+KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+DEST="$(abs_path "${DEST:-$PWD/$NAME}")"
 
 case "$DEST/" in "$KIT_ROOT"/*) die "destination must be outside the kit folder: $DEST" ;; esac
 if [ -e "$DEST" ] && [ -n "$(ls -A "$DEST" 2>/dev/null)" ]; then
@@ -65,11 +78,26 @@ if [ -e "$DEST" ] && [ -n "$(ls -A "$DEST" 2>/dev/null)" ]; then
 fi
 
 TODAY="$(date +%Y-%m-%d)"
+if [ -e "$DEST" ]; then PRE_EXISTING=1; else PRE_EXISTING=0; fi
 mkdir -p "$DEST"
 
+# From here on, any failure removes the partial project, so a re-run starts clean.
+cleanup() {
+  if [ "$PRE_EXISTING" -eq 1 ]; then
+    find "$DEST" -mindepth 1 -delete 2>/dev/null || true
+  else
+    rm -rf "$DEST"
+  fi
+  echo "new-project: failed; removed the partial project at $DEST" >&2
+}
+trap cleanup EXIT
+
 # Copy the kit, leaving out VCS data, secrets, caches and kit-only files.
+# .env.example is the only .env file that is copied.
 ( cd "$KIT_ROOT" && find . -type f \
-    ! -path './.git/*' ! -name '.env' ! -path './raw/private/*' \
+    ! -path './.git' ! -path './.git/*' \
+    ! -name '.env' ! \( -name '.env.*' ! -name '.env.example' \) \
+    ! -name '*.pem' ! -name '*.key' ! -path './raw/private/*' \
     ! -path '*/node_modules/*' ! -path '*/__pycache__/*' ! -path './README.md' ! -path './.kit/*' \
     ! -name '*.zip' -print0 ) |
 while IFS= read -r -d '' f; do
@@ -80,9 +108,10 @@ mkdir -p "$DEST/raw/private" && touch "$DEST/raw/private/.gitkeep"
 cp "$KIT_ROOT/.kit/README.project.md" "$DEST/README.md"   # project README (the kit README stays behind)
 
 # Fill placeholders. Escape characters that are special in sed replacements.
+# grep exits 1 when no file has a placeholder; that is not an error.
 esc() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
 N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
-grep -rlI --exclude-dir=scripts '{{' "$DEST" 2>/dev/null | while IFS= read -r f; do
+{ grep -rlI --exclude-dir=scripts '{{' "$DEST" 2>/dev/null || true; } | while IFS= read -r f; do
   sed -e "s|{{PROJECT_NAME}}|$N|g" -e "s|{{PROJECT_TYPE}}|$T|g" \
       -e "s|{{OWNER_NAME}}|$O|g" -e "s|{{CREATED_DATE}}|$D|g" "$f" > "$f.tmp.$$"
   cat "$f.tmp.$$" > "$f" && rm -f "$f.tmp.$$"
@@ -93,11 +122,11 @@ chmod +x "$DEST"/scripts/new-project "$DEST"/scripts/setup-security "$DEST"/scri
          "$DEST"/scripts/hooks/* 2>/dev/null || true
 
 if [ "$GIT_INIT" -eq 1 ]; then
-  command -v git >/dev/null || die "--git given but git is not installed"
   git -C "$DEST" init -q
   echo "Initialized empty Git repository (no commit made)."
 fi
 
+trap - EXIT
 cat <<MSG
 Created project "$NAME" ($TYPE) for $OWNER at:
   $DEST
