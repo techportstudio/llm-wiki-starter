@@ -88,6 +88,7 @@ grep -rlI --exclude-dir=scripts '{{' "$DEST" 2>/dev/null | while IFS= read -r f;
   cat "$f.tmp.$$" > "$f" && rm -f "$f.tmp.$$"
 done
 chmod +x "$DEST"/scripts/new-project "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
+         "$DEST"/scripts/new-lesson "$DEST"/scripts/send-upward \
          "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
          "$DEST"/scripts/hooks/* 2>/dev/null || true
 

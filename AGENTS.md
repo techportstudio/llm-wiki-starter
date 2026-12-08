@@ -32,7 +32,8 @@ This file is the single source of truth for every AI agent. Keep it under 100 li
 8. Conflicts: keep disagreeing evidence side by side with attribution and dates.
 9. Size: wiki pages under 150 lines; split and link when longer.
 10. Upward only: share reviewed, neutral lessons to the central inbox via proposal
-    files. Never auto-copy central guidance into this project.
+    files (`scripts/new-lesson`, then `scripts/send-upward` after owner review).
+    Never auto-copy central guidance into this project.
 11. Controls: only call a hook, scanner or gate "active" if `rules/controls.md` says
     it was installed and checked, with date and evidence.
 

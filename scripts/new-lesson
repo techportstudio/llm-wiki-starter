@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Start an upward lesson for the central Second Brain.
+# Creates wiki/proposals/YYYY-MM-DD-<project>-<title>.md in the Second Brain's lesson
+# format. Sends nothing: fill in the TODOs, tick the checklist, then run
+# scripts/send-upward with the file.
+#
+# Usage: scripts/new-lesson --title TEXT [--target PAGE] [--help]
+#   PAGE: lessons (default), tools, models, prompts, decisions, playbooks,
+#         infrastructure or glossary
+set -euo pipefail
+exec </dev/null
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+. scripts/_upward.sh
+require_project
+
+TITLE=""; TARGET="lessons"
+while [ $# -gt 0 ]; do case "$1" in
+  --title)  TITLE="$2"; shift 2 ;;
+  --target) TARGET="$2"; shift 2 ;;
+  -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "unknown option: $1 (see --help)" >&2; exit 1 ;;
+esac; done
+[ -n "$TITLE" ] || { echo "new-lesson: --title is required (see --help)" >&2; exit 1; }
+[[ "$TITLE" == *$'\n'* ]] && { echo "new-lesson: title must be one line" >&2; exit 1; }
+TARGET="${TARGET#wiki/}"; TARGET="${TARGET%.md}"
+case "$TARGET" in
+  lessons|tools|models|prompts|decisions|playbooks|infrastructure|glossary) ;;
+  *) echo "new-lesson: unknown target page: $TARGET (see --help)" >&2; exit 1 ;;
+esac
+
+NAME="$(cfg_project name)"; TODAY="$(date +%Y-%m-%d)"
+SLUG="$(slugify "$TITLE" | cut -c1-50 | sed 's/-*$//')"
+[ -n "$SLUG" ] || { echo "new-lesson: title needs at least one letter or digit" >&2; exit 1; }
+FILE="wiki/proposals/$TODAY-$(slugify "$NAME")-$SLUG.md"
+[ -e "$FILE" ] && { echo "exists, not overwritten: $FILE"; exit 0; }
+
+cat > "$FILE" <<MD
+# $TITLE
+
+## Summary
+
+TODO: two or three sentences, the reusable and neutral lesson. No project style, no code.
+
+## Provenance
+
+- **Kind:** lesson
+- **Source project:** $NAME
+- **Evidence:** TODO: link the reviewer can open
+- **Source date:** TODO: YYYY-MM-DD
+- **Observed:** $TODAY
+- **Version/context:** TODO
+- **Fact status:** TODO: VERIFIED or GUESSED
+- **Confidence:** TODO: high, medium, or low
+- **Limitations:** TODO
+- **Target page:** wiki/$TARGET.md
+
+## What was observed, and what is interpretation
+
+- Observed: TODO
+- Interpretation: TODO
+- Open questions or disagreement with existing entries:
+
+## Privacy checklist
+
+Tick each box only after checking. A scan can flag problems; it cannot clear them.
+
+- [ ] No secrets, keys, passwords, or connection strings
+- [ ] No brand voice, channel rules, or project style
+- [ ] No raw code or project files
+- [ ] No personal or customer data
+- [ ] The source project allows this to be shared across projects
+
+## Owner decision
+
+- **Decision:**
+- **Date:**
+- **Reason:**
+MD
+echo "Wrote $FILE"
+echo "Next: fill in the TODOs, tick the checklist, then run: scripts/send-upward $FILE"
