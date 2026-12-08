@@ -70,13 +70,14 @@ mkdir -p "$DEST"
 # Copy the kit, leaving out VCS data, secrets, caches and kit-only files.
 ( cd "$KIT_ROOT" && find . -type f \
     ! -path './.git/*' ! -name '.env' ! -path './raw/private/*' \
-    ! -path '*/node_modules/*' ! -path '*/__pycache__/*' ! -name 'README-KIT.md' \
+    ! -path '*/node_modules/*' ! -path '*/__pycache__/*' ! -path './README.md' ! -path './.kit/*' \
     ! -name '*.zip' -print0 ) |
 while IFS= read -r -d '' f; do
   mkdir -p "$DEST/$(dirname "$f")"
   cp -p "$KIT_ROOT/$f" "$DEST/$f"
 done
 mkdir -p "$DEST/raw/private" && touch "$DEST/raw/private/.gitkeep"
+cp "$KIT_ROOT/.kit/README.project.md" "$DEST/README.md"   # project README (the kit README stays behind)
 
 # Fill placeholders. Escape characters that are special in sed replacements.
 esc() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
