@@ -38,7 +38,8 @@ Claude Code loads items 2-3 automatically at session start (`scripts/hooks/sessi
 8. Conflicts: keep disagreeing evidence side by side with attribution and dates.
 9. Size: wiki pages under 150 lines; split and link when longer.
 10. Upward only: share reviewed, neutral lessons to the central inbox via proposal
-    files (`scripts/new-lesson`, then `scripts/send-upward` after owner review).
+    files (`scripts/new-lesson` or `scripts/new-entry`, then `scripts/send-upward` after
+    owner review). For code, describe it and say where it lives; never copy it upward.
     Never tick the privacy checklist or send for the owner without their OK.
     Never auto-copy central guidance into this project.
 11. Controls: only call a hook, scanner or gate "active" if `rules/controls.md` says
