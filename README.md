@@ -13,6 +13,24 @@ The kit helps your AI work on a project the way a long-term teammate would.
 
 ## How a project works
 
+### What the kit does for your project
+
+Without the kit, every AI session starts from zero, notes end up scattered, and lessons
+from one project are lost to the next. The kit gives each project a fixed structure and a
+routine, so the AI behaves like a teammate who keeps notes:
+
+| Problem without the kit | What the kit provides | Where |
+|---|---|---|
+| Each new chat forgets the project | Memory loaded at session start; handoff rewritten at the end | `wiki/handoff.md`, `wiki/tasks.md`, `wiki/log.md`, session hooks |
+| Switching AI tools or computers loses context | One rulebook every tool reads, plus plain-text memory in Git | `AGENTS.md` (Claude, Codex, Gemini) |
+| AI answers can't be traced back to a source | Sources numbered and summarized; claims link to them | `raw/`, `wiki/sources.md`, `wiki/sources/` |
+| Knowledge piles up as loose notes | A wiki the AI maintains, with an index and topic pages | `wiki/index.md`, `wiki/topics/` |
+| Decisions and lessons are forgotten | Dedicated pages, written while you work | `wiki/decisions.md`, `wiki/lessons.md` |
+| Keys or private files leak | Git-ignored secrets, a pre-commit scan, a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
+| The AI deletes, deploys or spends without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
+| Lessons stay stuck in one project | Reviewed drafts sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |
+| Every project starts differently | One command creates the same setup every time | `scripts/new-project` |
+
 ### Folder architecture
 
 Every project created from this kit has the same layout. The numbers show which workflow
