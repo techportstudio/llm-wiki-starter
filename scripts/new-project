@@ -145,7 +145,7 @@ copy_list() {   # $1 = find type (f, d or l)
       ! -name '*.pem' ! -name '*.key' ! -name '*.p12' ! -name '*.pfx' ! -name '*.kdbx' \
       ! -name 'id_rsa*' ! -name 'id_dsa*' ! -name 'id_ecdsa*' ! -name 'id_ed25519*' \
       ! -name 'credentials*.json' ! -name 'secrets*.json' ! -name '*.zip' \
-      ! -path './README.md' ! -path './CHANGELOG.md' ! -path './FAQ.md' ! -path './scripts/new-project' ! -path './scripts/upgrade-project' -print0 )
+      ! -path './README.md' ! -path './CHANGELOG.md' ! -path './FAQ.md' ! -path './STRUCTURE.md' ! -path './scripts/new-project' ! -path './scripts/upgrade-project' -print0 )
 }
 copy_list d | while IFS= read -r -d '' d; do mkdir -p "$DEST/$d"; done
 copy_list f | while IFS= read -r -d '' f; do
