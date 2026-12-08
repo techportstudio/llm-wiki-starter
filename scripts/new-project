@@ -5,14 +5,15 @@
 #                            [--dest|-d DIR] [--git] [--non-interactive|-y] [--help|-h]
 #        scripts/new-project NAME [TYPE] [OWNER]      (positional form)
 # Env fallbacks: PROJECT_NAME, PROJECT_TYPE, OWNER_NAME, PROJECT_DEST, NON_INTERACTIVE
-# Defaults:      my-new-project, general-software, "System Owner", ./<name>
-#
+# Defaults:      my-new-project, general-software, "System Owner",
+#                ./<name>, or ../<name> next to the kit when run from inside the kit
 # Safety: refuses to write into a non-empty destination (exits 1, never overwrites).
 set -euo pipefail
 exec </dev/null   # guarantee no interactive input
 
 usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "new-project: $*" >&2; exit 1; }
+need() { [ $# -ge 2 ] && [ -n "$2" ] || die "$1 needs a non-empty value"; }
 
 F_NAME=""; F_TYPE=""; F_OWNER=""; DEST="${PROJECT_DEST:-}"; GIT_INIT=0
 # NON_INTERACTIVE is accepted for compatibility; this script is always non-interactive.
@@ -23,14 +24,14 @@ fi
 positional=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    -n|--name)  [ $# -ge 2 ] || die "$1 needs a value"; F_NAME="$2"; shift 2 ;;
-    -t|--type)  [ $# -ge 2 ] || die "$1 needs a value"; F_TYPE="$2"; shift 2 ;;
-    -o|--owner) [ $# -ge 2 ] || die "$1 needs a value"; F_OWNER="$2"; shift 2 ;;
-    -d|--dest)  [ $# -ge 2 ] || die "$1 needs a value"; DEST="$2"; shift 2 ;;
-    --name=*)  F_NAME="${1#*=}"; shift ;;
-    --type=*)  F_TYPE="${1#*=}"; shift ;;
-    --owner=*) F_OWNER="${1#*=}"; shift ;;
-    --dest=*)  DEST="${1#*=}"; shift ;;
+    -n|--name)  need "$@"; F_NAME="$2"; shift 2 ;;
+    -t|--type)  need "$@"; F_TYPE="$2"; shift 2 ;;
+    -o|--owner) need "$@"; F_OWNER="$2"; shift 2 ;;
+    -d|--dest)  need "$@"; DEST="$2"; shift 2 ;;
+    --name=*)  need "${1%%=*}" "${1#*=}"; F_NAME="${1#*=}"; shift ;;
+    --type=*)  need "${1%%=*}" "${1#*=}"; F_TYPE="${1#*=}"; shift ;;
+    --owner=*) need "${1%%=*}" "${1#*=}"; F_OWNER="${1#*=}"; shift ;;
+    --dest=*)  need "${1%%=*}" "${1#*=}"; DEST="${1#*=}"; shift ;;
     -y|--non-interactive) shift ;;
     --git) GIT_INIT=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -60,21 +61,36 @@ fi
 
 # Absolute physical path, without creating anything: resolve the nearest existing
 # ancestor with pwd -P (follows symlinks) and append the parts that do not exist yet.
+# '.' or '..' after a missing folder would make the result lie about where it points,
+# so it is refused.
 abs_path() {
   local p="$1" rest=""
   case "$p" in /*|[A-Za-z]:*) ;; *) p="$PWD/$p" ;; esac
   while [ ! -d "$p" ]; do
+    case "$(basename "$p")" in
+      .|..) die "destination must not contain '.' or '..' after a missing folder: $1" ;;
+    esac
     rest="/$(basename "$p")$rest"
     p="$(dirname "$p")"
   done
   printf '%s%s' "$(cd "$p" && pwd -P)" "$rest"
 }
 KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-DEST="$(abs_path "${DEST:-$PWD/$NAME}")"
+[ -f "$KIT_ROOT/.kit/README.project.md" ] ||
+  die "run this from the llm-wiki-starter kit, not from a project made with it"
+# Default destination: ./<name>, or next to the kit when run from inside the kit.
+HERE="$(pwd -P)"
+case "$HERE/" in
+  "$KIT_ROOT"/*) DEFAULT_DEST="$(dirname "$KIT_ROOT")/$NAME" ;;
+  *) DEFAULT_DEST="$HERE/$NAME" ;;
+esac
+DEST="$(abs_path "${DEST:-$DEFAULT_DEST}")"
 
 case "$DEST/" in "$KIT_ROOT"/*) die "destination must be outside the kit folder: $DEST" ;; esac
-if [ -e "$DEST" ] && [ -n "$(ls -A "$DEST" 2>/dev/null)" ]; then
-  die "destination exists and is not empty: $DEST (nothing changed)"
+if [ -e "$DEST" ]; then
+  [ -d "$DEST" ] || die "destination exists and is not a folder: $DEST (nothing changed)"
+  [ -r "$DEST" ] && [ -x "$DEST" ] || die "destination cannot be read: $DEST (nothing changed)"
+  [ -z "$(ls -A "$DEST")" ] || die "destination exists and is not empty: $DEST (nothing changed)"
 fi
 
 TODAY="$(date +%Y-%m-%d)"
@@ -93,17 +109,29 @@ cleanup() {
 trap cleanup EXIT
 
 # Copy the kit, leaving out VCS data, secrets, caches and kit-only files.
-# .env.example is the only .env file that is copied.
-( cd "$KIT_ROOT" && find . -type f \
-    ! -path './.git' ! -path './.git/*' \
-    ! -name '.env' ! \( -name '.env.*' ! -name '.env.example' \) \
-    ! -name '*.pem' ! -name '*.key' ! -path './raw/private/*' \
-    ! -path '*/node_modules/*' ! -path '*/__pycache__/*' ! -path './README.md' ! -path './.kit/*' \
-    ! -name '*.zip' -print0 ) |
-while IFS= read -r -d '' f; do
+# .env.example is the only .env file that is copied. scripts/new-project stays in the
+# kit: it needs .kit/, which projects do not get.
+# Folders are copied too, so empty ones survive. Symlinks are not followed or copied.
+copy_list() {   # $1 = find type (f, d or l)
+  ( cd "$KIT_ROOT" && find . -mindepth 1 \
+      \( -path './.git' -o -path './.kit' -o -path './raw/private' \
+         -o -name node_modules -o -name __pycache__ \) -prune -o \
+      -type "$1" \
+      ! -name '.env' ! \( -name '.env.*' ! -name '.env.example' \) ! -name '*.env' ! -name '.envrc' \
+      ! -name '*.pem' ! -name '*.key' ! -name '*.p12' ! -name '*.pfx' ! -name '*.kdbx' \
+      ! -name 'id_rsa*' ! -name 'id_dsa*' ! -name 'id_ecdsa*' ! -name 'id_ed25519*' \
+      ! -name 'credentials*.json' ! -name 'secrets*.json' ! -name '*.zip' \
+      ! -path './README.md' ! -path './scripts/new-project' -print0 )
+}
+copy_list d | while IFS= read -r -d '' d; do mkdir -p "$DEST/$d"; done
+copy_list f | while IFS= read -r -d '' f; do
   mkdir -p "$DEST/$(dirname "$f")"
   cp -p "$KIT_ROOT/$f" "$DEST/$f"
 done
+copy_list l | while IFS= read -r -d '' l; do
+  echo "new-project: skipped symlink (not copied): ${l#./}" >&2
+done
+chmod -R u+w "$DEST"   # read-only template files would stop placeholder filling
 mkdir -p "$DEST/raw/private" && touch "$DEST/raw/private/.gitkeep"
 cp "$KIT_ROOT/.kit/README.project.md" "$DEST/README.md"   # project README (the kit README stays behind)
 
@@ -111,12 +139,14 @@ cp "$KIT_ROOT/.kit/README.project.md" "$DEST/README.md"   # project README (the 
 # grep exits 1 when no file has a placeholder; that is not an error.
 esc() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
 N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
-{ grep -rlI --exclude-dir=scripts '{{' "$DEST" 2>/dev/null || true; } | while IFS= read -r f; do
+# Only the top-level scripts/ folder is skipped (its code uses '{{' on purpose).
+{ grep -rlI '{{' "$DEST" 2>/dev/null || true; } | while IFS= read -r f; do
+  case "$f" in "$DEST"/scripts/*) continue ;; esac
   sed -e "s|{{PROJECT_NAME}}|$N|g" -e "s|{{PROJECT_TYPE}}|$T|g" \
       -e "s|{{OWNER_NAME}}|$O|g" -e "s|{{CREATED_DATE}}|$D|g" "$f" > "$f.tmp.$$"
   cat "$f.tmp.$$" > "$f" && rm -f "$f.tmp.$$"
 done
-chmod +x "$DEST"/scripts/new-project "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
+chmod +x "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
          "$DEST"/scripts/new-lesson "$DEST"/scripts/send-upward \
          "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
          "$DEST"/scripts/hooks/* 2>/dev/null || true

@@ -21,10 +21,13 @@ This folder is both the kit and a blank project template. Placeholders like
   --owner "DevOps Team" --non-interactive
 # positional form:  ./scripts/new-project ecommerce-api backend-service "DevOps Team"
 # env form:         PROJECT_NAME=x PROJECT_TYPE=y OWNER_NAME=z ./scripts/new-project
-# no arguments:     creates ./my-new-project (general-software, "System Owner")
+# no arguments:     creates my-new-project (general-software, "System Owner")
 ```
-Extra flags: `--dest DIR` (default `./<name>`), `--git` (runs `git init`, no commit).
-It refuses to write into a non-empty folder instead of asking.
+Run from the kit folder, the project is created next to the kit (`../<name>`); run from
+anywhere else, it goes in the current folder. Extra flags: `--dest DIR`, `--git` (runs
+`git init`, no commit). It refuses to write into a non-empty folder instead of asking.
+Secret files (`.env*` except `.env.example`, keys, certificates, credentials JSON) are
+never copied, and the project does not get `scripts/new-project` itself.
 
 ## Scripts
 | Script | What it does | Writes files? |
