@@ -11,6 +11,80 @@ The kit helps your AI work on a project the way a long-term teammate would.
 * **It's safer.** Keys stay in `.env`, and the AI must ask before deleting, deploying or spending money.
 * **Every project starts the same way.** One command gives you the same clean setup each time.
 
+## How a project works
+
+### Folder architecture
+
+Every project created from this kit has the same layout. The numbers show which workflow
+steps (below) use each part.
+
+```text
+project-name/
+├── AGENTS.md              Main rulebook; every AI reads it first            [1]
+├── CLAUDE.md, GEMINI.md   One-line pointers to AGENTS.md
+├── config.yaml            Settings: name, type, Second Brain inbox path      [5]
+├── raw/                   Source originals (PDFs, notes); never edited        [2]
+│   └── private/           Private sources; git-ignored
+├── src/                   The project's code                                  [2]
+├── output/                Deliverables waiting for owner review
+├── wiki/                  The project's memory
+│   ├── handoff.md         Where things stand: done, pending, risks            [1] [4]
+│   ├── tasks.md           Work items                                          [1] [3]
+│   ├── log.md             Dated history, newest at the bottom                 [1] [4]
+│   ├── index.md           Map of all wiki pages                               [1]
+│   ├── status.md          Decisions waiting for the owner                     [5]
+│   ├── decisions.md       Decisions made in this project                      [3]
+│   ├── lessons.md         Lessons learned in this project                     [3] [6]
+│   ├── catalog.md         Reusable components and scripts                     [3]
+│   ├── sources.md         Source index (SRC-0001, ...)                        [2]
+│   ├── sources/           One summary per source                              [2]
+│   ├── topics/            Synthesized topic pages                             [2]
+│   └── proposals/         Drafts for the Second Brain                         [5] [6] [7]
+├── rules/, skills/        Protected: changed only through a proposal
+├── prompts/               Templates for ingest, query, lint, handoff
+└── scripts/               doctor, search, task, send-upward, ...              [1] [5] [6] [7]
+
+second-brain/inbox/        Outside the project: the only place anything is sent  [7]
+```
+
+### Workflow
+
+```mermaid
+flowchart TD
+  subgraph P["Inside the project (daily work)"]
+    S1["1. Session starts<br/>handoff, tasks, log loaded"] --> S2["2. Work<br/>code to src/, sources to raw/ and wiki/"]
+    S2 --> S3["3. Record<br/>tasks, decisions, lessons, catalog"]
+    S3 --> S4["4. Finish<br/>handoff rewritten, log entry"]
+    S4 --> C["Owner commits and pushes"]
+    C -. next day .-> S1
+  end
+  subgraph U["Up to the Second Brain"]
+    S5["5. Project registration<br/>draft in wiki/proposals/"] --> R["Owner reviews:<br/>fills TODOs, ticks privacy checklist"]
+    S6["6. Lesson draft<br/>scripts/new-lesson"] --> R
+    R --> S7["7. scripts/send-upward<br/>checks, then copies"]
+  end
+  S7 --> I[("second-brain/inbox/")]
+  S3 -. reusable lesson .-> S6
+```
+
+| Step | Who | What happens | Files |
+|---|---|---|---|
+| 1. Session starts | Automatic | The AI reads `AGENTS.md`. Claude Code loads the last handoff, open tasks, pending decisions and recent log, and flags unsent drafts. | `AGENTS.md`, `wiki/handoff.md`, `wiki/tasks.md`, `wiki/log.md`, `wiki/index.md` |
+| 2. Work | AI | Code goes to `src/`. A new source goes to `raw/`, gets an ID, a summary in `wiki/sources/`, and updates to `wiki/topics/`. Originals in `raw/` never change. | `src/`, `raw/`, `wiki/sources.md`, `wiki/sources/`, `wiki/topics/` |
+| 3. Record | AI | Tasks, decisions, lessons and reusable components are written down. If the handoff goes stale, Claude Code reminds the AI to update it (at most every 30 minutes). | `wiki/tasks.md`, `wiki/decisions.md`, `wiki/lessons.md`, `wiki/catalog.md` |
+| 4. Finish | AI, then owner | The handoff is rewritten and a log entry is added. The owner commits and pushes. If a session ends without a handoff, the next one completes it first. | `wiki/handoff.md`, `wiki/log.md` |
+| 5. Project registration | Automatic (once) | `new-project` sets the Second Brain inbox path, marks it in `status.md`, and writes the registration draft. | `config.yaml`, `wiki/status.md`, `wiki/proposals/` |
+| 6. Lesson draft | AI and owner | A lesson useful to other projects becomes a draft. The owner fills the TODOs; only the owner ticks the privacy checklist. | `wiki/proposals/` |
+| 7. Send | Owner | `send-upward` refuses drafts with TODOs, unticked boxes or key-like text. A clean draft is copied to the Second Brain inbox and marked "Sent upward". | `wiki/proposals/` → `second-brain/inbox/` |
+
+Steps 1 to 4 stay inside the project. Steps 5 to 7 are the only route out, and nothing
+leaves without the owner's review. Code, raw sources and day-to-day memory never leave
+the project, and nothing is synced back down from the Second Brain.
+
+To continue on another computer or in another AI tool (Codex, Gemini), push the project to
+its own private repository, clone it there, and open it: `AGENTS.md` points every tool to
+the handoff first.
+
 ## About this folder
 This folder is both the kit and a blank project template. Placeholders like
 `{{PROJECT_NAME}}` are filled in when you create a project.
