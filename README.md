@@ -25,7 +25,7 @@ routine, so the AI behaves like a teammate who keeps notes:
 | Switching AI tools or computers loses context | One rulebook every tool reads, plus plain-text memory in Git | `AGENTS.md` (Claude, Codex, Gemini) |
 | AI answers can't be traced back to a source | Sources numbered and summarized; claims link to them | `raw/`, `wiki/sources.md`, `wiki/sources/` |
 | Knowledge piles up as loose notes | A wiki the AI maintains, with an index and topic pages | `wiki/index.md`, `wiki/topics/` |
-| Decisions and lessons are forgotten | Dedicated pages, written while you work | `wiki/decisions.md`, `wiki/lessons.md` |
+| Decisions and lessons are forgotten | Dedicated pages, written while you work. The AI asks before recording a decision and notes its scope, so a one-off remark never becomes a project-wide rule | `wiki/decisions.md`, `wiki/lessons.md` |
 | Keys or private files leak | Git-ignored secrets, a pre-commit scan, a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
 | The AI deletes, deploys or spends without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
 | Lessons stay stuck in one project | Reviewed drafts sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |

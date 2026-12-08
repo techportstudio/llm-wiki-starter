@@ -74,6 +74,13 @@ Claude Code is reminded by a hook when files changed since the last handoff.
 Track work items in `wiki/tasks.md` with `scripts/task add|done|list`.
 `scripts/doctor` checks the whole setup.
 
+## Decisions (ask first)
+A one-off instruction ("not white here") is not a decision. Before writing to
+`wiki/decisions.md`, ask the owner in one line: record it, and for which scope (whole project
+or one area)? Write only on a yes, with Scope and Status. When a decision changes, add a new
+entry and mark the old one `superseded by D-000X`; never delete. Follow only `active` entries,
+within their scope; the owner's latest instruction wins over any entry.
+
 ## Catalog
 Record reusable components, functions and scripts in `wiki/catalog.md` with path and dependencies.
 
