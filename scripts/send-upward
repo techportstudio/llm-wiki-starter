@@ -42,7 +42,7 @@ if grep -qE '^- \[ \]' "$FILE"; then
   echo "  privacy checklist has unticked boxes" >&2; problems=1
 fi
 grep -qE '^- \[[xX]\]' "$FILE" || { echo "  privacy checklist is missing" >&2; problems=1; }
-if grep -qE 'AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$FILE"; then
+if grep -qE 'AKIA[0-9A-Z]{16}|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$FILE"; then
   echo "  contains something that looks like a key; remove it and see rules/incident.md" >&2; problems=1
 fi
 [ "$problems" -eq 0 ] || die "not sent: fix the items above in $FILE"

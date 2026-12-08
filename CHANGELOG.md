@@ -4,6 +4,12 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.4.7 (2026-12-09)
+- Fix: the secret check no longer mistakes words like `task-based-asynchronous-programming`
+  for an `sk-` API key. `sk-` now has to start a word. Affects the pre-commit hook,
+  `scripts/setup-security` and `scripts/send-upward`. Found when the hook blocked a commit of
+  the approved `ui-ux-pro-max` skill, whose data links to Microsoft documentation.
+
 ## 0.4.6 (2026-12-08)
 - The pre-commit secret check (rule S2) is installed automatically when a project is created
   with `--git`, and every Claude Code session reminds you when it's missing.

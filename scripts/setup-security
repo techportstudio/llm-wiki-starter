@@ -37,7 +37,7 @@ if [ -d .git ] && git ls-files --error-unmatch .env >/dev/null 2>&1; then
 fi
 
 echo "2. Secret pattern scan (basic patterns, not a full scanner)"
-pattern='(AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+pattern='(AKIA[0-9A-Z]{16}|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
 hits=$(grep -rIlE "$pattern" --exclude-dir=.git --exclude-dir=node_modules --exclude=.env \
        --exclude=setup-security --exclude=pre-commit . 2>/dev/null || true)
 if [ -n "$hits" ]; then
