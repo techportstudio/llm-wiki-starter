@@ -128,6 +128,29 @@ def second_brain():
     return out
 
 
+def maintenance():
+    """Reminders: monthly cleanup due, archive summaries still pending."""
+    out = []
+    days = cfg_int("log_archive_after_days", 30)
+    log = read(WIKI / "log.md")
+    runs = re.findall(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] \w+ \| Monthly cleanup", log)
+    created = re.search(r'(?m)^\s*created:\s*"?(\d{4}-\d{2}-\d{2})', read(ROOT / "config.yaml"))
+    last = runs[-1] if runs else (created.group(1) if created else None)
+    if last:
+        age = (dt.date.today() - dt.date.fromisoformat(last)).days
+        if age > days:
+            since = f"last run {last}" if runs else f"never run; project created {last}"
+            out.append(f"- Monthly cleanup due ({since}). Offer to run `scripts/cleanup`, show the "
+                       "report, and run `scripts/cleanup --apply` only after the owner agrees.")
+    pending = sorted(p.name for p in (WIKI / "archive").glob("*.md")
+                     if re.search(r"(?m)^_Summary pending:", read(p)))
+    if pending:
+        out.append("- Archive summaries pending: " + ", ".join(f"wiki/archive/{n}" for n in pending) +
+                   ". Replace each '_Summary pending' line with a 3-5 line summary of what was "
+                   "archived (key work, decisions, open threads), then continue.")
+    return out
+
+
 def open_tasks():
     return re.findall(r"(?m)^- \[ \] (.+)$", read(WIKI / "tasks.md"))
 
@@ -156,6 +179,9 @@ def start(data):
     pending = len(re.findall(r"\| PENDING \|", read(WIKI / "status.md")))
     if pending:
         out += ["", f"Owner decisions pending in wiki/status.md: {pending}"]
+    mt = maintenance()
+    if mt:
+        out += ["", "## Maintenance"] + mt
     sb = second_brain()
     if sb:
         out += ["", "## Second Brain"] + sb

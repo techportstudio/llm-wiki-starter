@@ -146,6 +146,12 @@ def main():
               and not re.search(r"(?m)^Sent upward: ", read(p))]
     info(f"upward proposals not sent yet: {len(unsent)}")
 
+    runs = re.findall(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] \w+ \| Monthly cleanup", read(WIKI / "log.md"))
+    info(f"last monthly cleanup: {runs[-1] if runs else 'never'} (scripts/cleanup)")
+    pend = [p.name for p in (WIKI / "archive").glob("*.md") if re.search(r"(?m)^_Summary pending:", read(p))]
+    if pend:
+        warn("archive summaries pending: " + ", ".join(pend))
+
     print("6. Wiki lint")
     code, out = run([sys.executable, "scripts/lint"])
     m = re.search(r"(\d+) error\(s\), (\d+) warning\(s\)", out)
