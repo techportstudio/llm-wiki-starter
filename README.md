@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.4.0)
+# LLM Wiki Starter Kit (v0.4.1)
 
 ## Why use this kit
 
@@ -132,9 +132,9 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `send-upward` | Checks a finished proposal and copies it to the Second Brain inbox | Only the inbox folder |
 | `lint` | Wiki health report | Only `--archive-log --apply` |
 | `build-index` | Rebuilds page lists in `wiki/index.md` | Only with `--apply` |
-| `cleanup` | Monthly: log archive, stale flags, secrets check, index | Only with `--apply` |
+| `cleanup` | Monthly: archives old log entries and done tasks, stale flags, secrets check, index | Only with `--apply` |
 | `digest` | Recent log, open proposals, pending decisions | No |
-| `task` | Add, finish and list work items in `wiki/tasks.md` | `wiki/tasks.md` |
+| `task` | Add, finish, list and archive work items in `wiki/tasks.md` | `wiki/tasks.md` |
 | `search` | Ranked search of the wiki; `--central` adds the Second Brain (read-only) | No |
 | `doctor` | One health check: setup, hooks, Second Brain link, lint, secrets | No |
 | `hooks/session-memory` | Claude Code hooks: load memory at start, keep the handoff current | Only `.claude/state/` |
@@ -148,6 +148,11 @@ Every project ships `.claude/settings.json` with three hooks:
   in `config.yaml`, 0 turns it off).
 - **End:** if the session closes with an out-of-date handoff, the next session is told
   which files changed and updates it first.
+
+- **Monthly upkeep:** when `scripts/cleanup` hasn't run for 30 days, the session starts with a
+  reminder. `--apply` moves log entries and done tasks older than 30 days to `wiki/archive/`
+  (nothing is deleted), and the agent then writes a short summary at the top of each archive
+  file. Task IDs keep counting across archives.
 
 The handoff is plain Markdown, so Codex, Gemini or a local model can continue from it;
 `AGENTS.md` tells every tool to read it first. Hooks write only to `.claude/state/`

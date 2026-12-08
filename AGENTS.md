@@ -62,6 +62,7 @@ Run `scripts/lint`. Report broken links, orphans, missing source refs, duplicate
 unsupported or undated claims, contradictions and possibly stale claims.
 Propose repairs; never silently rewrite disputed facts, delete pages or archive sources.
 Record findings and accepted changes in `wiki/log.md`.
+Monthly: `scripts/cleanup`, then `--apply` after owner OK; summarize any archive file marked `_Summary pending`.
 Age alone does not make a page wrong; use source dates and newer evidence.
 
 ## Session end, model switch, tasks

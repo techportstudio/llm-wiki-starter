@@ -5,15 +5,80 @@ Usage: scripts/task                 list open tasks
        scripts/task add "text"      add an open task (gets the next ID, e.g. T-004)
        scripts/task done T-004      mark a task done (moves it to Done with today's date)
        scripts/task all             list open and done tasks
+       scripts/task archive [--apply]
+                                    list (or move to wiki/archive/tasks-YYYY.md) done tasks
+                                    older than log_archive_after_days; nothing is deleted
 """
 import datetime as dt
 import re
 import sys
 from pathlib import Path
 
-TASKS = Path(__file__).resolve().parent.parent / "wiki" / "tasks.md"
+ROOT = Path(__file__).resolve().parent.parent
+TASKS = ROOT / "wiki" / "tasks.md"
+ARCHIVE = ROOT / "wiki" / "archive"
 TODAY = dt.date.today().isoformat()
 LINE = re.compile(r"^- \[( |x)\] (T-\d+) (.*)$")
+DONE_ON = re.compile(r"\(done (\d{4}-\d{2}-\d{2})\)\s*$")
+
+
+def archive_days():
+    try:
+        m = re.search(r"(?m)^\s*log_archive_after_days:\s*(\d+)", (ROOT / "config.yaml").read_text())
+        return int(m.group(1)) if m else 30
+    except OSError:
+        return 30
+
+
+def archived_ids():
+    ids = []
+    for f in ARCHIVE.glob("tasks-*.md"):
+        ids += [int(x) for x in re.findall(r"(?m)^- \[x\] T-(\d+) ", f.read_text(encoding="utf-8"))]
+    return ids
+
+
+def mark_summary_pending(dest, title, count, what):
+    """Same format as scripts/lint: a Summary section the agent fills in after archiving."""
+    note = f"_Summary pending: {count} {what} archived on {TODAY}. Agent: summarize them here in 3-5 lines.\n"
+    if not dest.exists():
+        dest.write_text(f"{title}\n\n## Summary\n\n{note}\n## Entries\n\n", encoding="utf-8")
+        return
+    text = dest.read_text(encoding="utf-8")
+    if "\n## Entries\n" in text:
+        text = text.replace("\n## Entries\n", f"{note}\n## Entries\n", 1)
+    else:
+        text = f"{title}\n\n## Summary\n\n{note}\n## Entries\n\n" + re.sub(r"\A# [^\n]*\n+", "", text)
+    dest.write_text(text, encoding="utf-8")
+
+
+def archive(lines, apply):
+    days = archive_days()
+    today = dt.date.today()
+    old = []
+    for i, l in enumerate(lines):
+        m, d = LINE.match(l), DONE_ON.search(l)
+        if m and m.group(1) == "x" and d and (today - dt.date.fromisoformat(d.group(1))).days > days:
+            old.append((i, dt.date.fromisoformat(d.group(1)).year, l))
+    if not old:
+        print(f"  No done tasks older than {days} days.")
+        return 0
+    print(f"  {len(old)} done task(s) older than {days} days.")
+    if not apply:
+        return 0
+    ARCHIVE.mkdir(exist_ok=True)
+    by_year = {}
+    for _, year, l in old:
+        by_year.setdefault(year, []).append(l)
+    for year, ls in by_year.items():
+        dest = ARCHIVE / f"tasks-{year}.md"
+        mark_summary_pending(dest, f"# Task archive {year}", len(ls), "done tasks")
+        with dest.open("a", encoding="utf-8") as fh:
+            fh.write("\n".join(ls) + "\n")
+    for i, _, _ in reversed(old):
+        del lines[i]
+    save(lines)
+    print("  Moved to wiki/archive/ (nothing deleted).")
+    return 0
 
 
 def load():
@@ -61,7 +126,7 @@ def main(args):
         text = " ".join(args[1:]).strip()
         if not text or "\n" in text:
             sys.exit('task: give one line of text, e.g. scripts/task add "fix login"')
-        ids = [int(m.group(2)[2:]) for m in map(LINE.match, lines) if m]
+        ids = [int(m.group(2)[2:]) for m in map(LINE.match, lines) if m] + archived_ids()
         tid = f"T-{max(ids, default=0) + 1:03d}"
         insert_at_end_of(lines, "open", f"- [ ] {tid} {text} (added {TODAY})")
         save(lines)
@@ -82,6 +147,8 @@ def main(args):
                 print(f"Done {tid}: {m.group(3)}")
                 return 0
         sys.exit(f"task: {tid} not found")
+    if cmd == "archive":
+        return archive(lines, "--apply" in args)
     sys.exit(f"task: unknown command '{cmd}' (see --help)")
 
 

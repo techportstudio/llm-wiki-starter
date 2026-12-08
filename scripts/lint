@@ -86,6 +86,24 @@ def stale_report():
         print(f"  No pages older than {STALE_DAYS} days.")
 
 
+PENDING = "_Summary pending:"
+
+
+def mark_summary_pending(dest, title, count, what):
+    """Create an archive file with a Summary section, or flag its summary as out of date.
+    The agent replaces each pending line with a short summary (session start reminds it)."""
+    note = f"{PENDING} {count} {what} archived on {TODAY}. Agent: summarize them here in 3-5 lines.\n"
+    if not dest.exists():
+        dest.write_text(f"{title}\n\n## Summary\n\n{note}\n## Entries\n\n", encoding="utf-8")
+        return
+    text = dest.read_text(encoding="utf-8")
+    if "\n## Entries\n" in text:
+        text = text.replace("\n## Entries\n", f"{note}\n## Entries\n", 1)
+    else:   # archive made by an older kit: add the sections at the top
+        text = f"{title}\n\n## Summary\n\n{note}\n## Entries\n\n" + re.sub(r"\A# [^\n]*\n+", "", text)
+    dest.write_text(text, encoding="utf-8")
+
+
 def archive_log(apply):
     log = WIKI / "log.md"
     text = log.read_text()
@@ -108,9 +126,9 @@ def archive_log(apply):
     (WIKI / "archive").mkdir(exist_ok=True)
     for year, es in by_year.items():
         dest = WIKI / "archive" / f"log-{year}.md"
-        prefix = "" if dest.exists() else f"# Log archive {year}\n\n"
+        mark_summary_pending(dest, f"# Log archive {year}", len(es), "log entries")
         with dest.open("a") as fh:
-            fh.write(prefix + "".join(x if x.endswith("\n") else x + "\n" for x in es))
+            fh.write("".join(x if x.endswith("\n") else x + "\n" for x in es))
     log.write_text(head + "".join(e for _, e in keep))
     print("  Moved to wiki/archive/ (nothing deleted).")
 
