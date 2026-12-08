@@ -20,4 +20,16 @@ Follow only `active` entries, and only within their scope.
 - Alternatives considered: <options not chosen, if any>
 - Replaces: D-000X (or none)
 - Status values: active | superseded by D-000X (YYYY-MM-DD) | dropped (YYYY-MM-DD)
+
+Example (a color changed on one page is specific, not a project-wide rule):
+## D-0007 | Home page hero background is navy
+- Date: 2026-12-08 | Decided by: owner | Status: active
+- Decision: The home page hero section uses navy (#1B2A4A) instead of white.
+- Scope: specific
+- Applies to: home page, hero section background only
+- Does not apply to: other sections and pages; white stays allowed elsewhere
+- Owner's words: "change the white on the home page top to navy"
+- Reason / evidence: better contrast with the logo
+- Alternatives considered: dark gray
+- Replaces: none
 -->
