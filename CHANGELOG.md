@@ -13,6 +13,8 @@ README (`scripts/upgrade-project`).
 - **Tests:** `tests/smoke.sh`, run by GitHub on Linux, macOS and Windows for every pull request.
 - **More kinds upward:** `scripts/new-entry --type tool|code|source` drafts entries for the
   Second Brain's tools, components and references pages (needs the matching Second Brain update).
+- No silent guessing: in replies as well as the wiki, the AI labels a guess as a guess and
+  keeps working, asking only before hard-stop actions or a decision.
 - Safety rules S8 (now also covers commit, push, merge and history rewrites) and S9 approved
   by the owner; no longer marked as guessed.
 - Fixes: line endings on Windows (found by the new Windows test run); the example settings no longer remove the session hooks; decisions found in sources

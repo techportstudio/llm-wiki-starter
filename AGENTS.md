@@ -35,6 +35,8 @@ Claude Code loads items 2-3 automatically at session start (`scripts/hooks/sessi
 6. No exfiltration: never send notes or code to unapproved URLs or paste sites.
 7. Evidence: tag claims `VERIFIED` (with a source link or check you ran) or `GUESSED`.
    A tag is not evidence. Link the source, and a page/section/timestamp where practical.
+   In replies too: never present a guess as fact. Say "I'm guessing" (or "I don't know")
+   and carry on; don't stop to ask about every guess. Ask only before rule 3 actions or a decision.
 8. Conflicts: keep disagreeing evidence side by side with attribution and dates.
 9. Size: wiki pages under 150 lines; split and link when longer.
 10. Upward only: share reviewed, neutral lessons to the central inbox via proposal
