@@ -222,8 +222,9 @@ Replaced files are backed up to `.kit-backup/<date>/`, `config.yaml` gets the ne
 has been created or upgraded with 0.4.5 or later, each Claude Code session tells you when a
 newer kit is available, and reminds you about `.kit-new` files still to merge
 (`scripts/doctor` shows both). Commit the project first so the upgrade is easy to review.
-A kit downloaded as a ZIP has no history: then every file that differs is kept as
-`.kit-new` instead of replaced.
+A kit without its Git history (downloaded as a ZIP, or a repo made with GitHub's "Use this
+template" button) can't tell edited files from unedited ones, so every file that differs is
+kept as `.kit-new` instead of replaced. Clone the kit with `git clone` to avoid that.
 
 ## Skills in every AI tool
 Put skills in `skills/own/<name>/SKILL.md` (your own) or `skills/github/<name>/SKILL.md`
