@@ -8,3 +8,26 @@ the rulebook in `AGENTS.md`.
 - Owner: check `wiki/status.md` for pending decisions and `rules/controls.md` for
   which protections are enforced versus written policy.
 - Scripts need `bash` and `python3` (macOS, Linux, WSL or Git Bash).
+
+## Deploying: only `src/` goes public
+
+| Where | What goes there | Who can see it |
+|---|---|---|
+| Private GitHub repo | The whole project (wiki, rules, notes, code) | Only you |
+| Your VPS, outside the web folder | The whole project, if you want it there | Only you |
+| The live website | Only `src/`, or its build folder such as `src/dist` | Everyone |
+
+Why: `wiki/`, `raw/`, `rules/`, `AGENTS.md` and `.git/` hold your notes, decisions,
+sources and history. They are for you and your AI agents, not for visitors. If the
+web server or host publishes the whole project, anyone can open
+`yoursite.com/wiki/status.md` or download your history from `yoursite.com/.git/`.
+
+How:
+- Vercel, Netlify, Cloudflare Pages: set Root Directory to `src` (or the build folder).
+- VPS: point the web server root at `src/dist`, never at the project folder, and block
+  hidden files (nginx: `location ~ /\. { deny all; }`). Or upload only the build:
+  `rsync -av --delete src/dist/ user@server:/var/www/site/`
+- Never `git clone` the project into a public web folder such as `/var/www/html`.
+
+Check after each deploy: `yoursite.com/AGENTS.md`, `/wiki/index.md`, `/.git/config` and
+`/.env` must all return 404 or 403.
