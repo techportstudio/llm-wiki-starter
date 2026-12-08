@@ -11,7 +11,7 @@ The kit helps your AI work on a project the way a long-term teammate would.
 * **It's safer.** Keys stay in `.env`, and the AI must ask before deleting, deploying or spending money.
 * **Every project starts the same way.** One command gives you the same clean setup each time.
 
-## How a project works
+## How the LLM Wiki Starter Kit helps your project
 
 ### What the kit does for your project
 
