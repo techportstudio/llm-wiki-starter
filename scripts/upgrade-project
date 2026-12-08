@@ -92,6 +92,13 @@ def fill(data, values, rel):
     return text.encode("utf-8")
 
 
+def same_text(a, b):
+    """Equal, ignoring Windows vs Unix line endings."""
+    if a is None or b is None:
+        return False
+    return a == b or a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n")
+
+
 def project_values(cfg):
     def get(key):
         m = re.search(rf'(?m)^\s*{key}:\s*"([^"]*)"', cfg)
@@ -156,14 +163,14 @@ def main(args):
             plan["add"].append((rel, new_data))
             continue
         cur = target.read_bytes()
-        if cur == new_data:
+        if same_text(cur, new_data):
             plan["same"].append((rel, None))
             continue
         base = old_source(commit, rel)
         base = fill(base, values, rel) if base is not None else None
-        if base is not None and base == new_data:
+        if same_text(base, new_data):
             plan["same"].append((rel, None))   # the kit did not change it; your edits stay
-        elif base is not None and base == cur:
+        elif same_text(base, cur):
             plan["replace"].append((rel, new_data))
         else:
             plan["kit-new"].append((rel, new_data))
