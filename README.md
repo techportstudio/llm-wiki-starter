@@ -1,5 +1,7 @@
 # LLM Wiki Starter Kit (v0.4.5)
 
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
 ## Why use this kit
 
 The kit helps your AI work on a project the way a long-term teammate would.

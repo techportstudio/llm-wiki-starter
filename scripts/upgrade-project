@@ -29,7 +29,7 @@ from pathlib import Path
 KIT = Path(__file__).resolve().parent.parent
 TODAY = dt.date.today().isoformat()
 SKIP_DIRS = {".git", ".kit", ".github", "tests", "node_modules", "__pycache__", "src", "output"}
-SKIP_FILES = {"README.md", "scripts/new-project", "scripts/upgrade-project"}
+SKIP_FILES = {"README.md", "CHANGELOG.md", "scripts/new-project", "scripts/upgrade-project"}
 SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|dsa|ecdsa|ed25519).*|"
                     r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
 
