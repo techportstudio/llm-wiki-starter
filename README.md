@@ -236,6 +236,13 @@ in Codex or Gemini. The copies are committed, so a clone on another computer has
 Unreviewed downloaded skills are never copied, and folders in those locations that the kit
 did not create are left alone.
 
+## Tests
+`tests/smoke.sh` creates a linked project in a temporary folder and runs every script: hooks,
+path protection, send-upward, cleanup, skill sync, and an upgrade from v0.3.0 that must keep
+the owner's edits. GitHub runs it on Linux, macOS and Windows for every pull request and every
+push to `main` (`.github/workflows/test.yml`); a red mark means don't merge yet. Run it
+yourself with `bash tests/smoke.sh`. Neither folder is copied into projects.
+
 ## Policy versus enforced
 See `rules/controls.md`. Most protections are written policy: rules in `AGENTS.md` and
 `rules/` that the AI follows, such as asking before deleting, committing, pushing or recording
