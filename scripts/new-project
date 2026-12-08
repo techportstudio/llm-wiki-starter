@@ -148,6 +148,7 @@ N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
 done
 chmod +x "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
          "$DEST"/scripts/new-lesson "$DEST"/scripts/send-upward \
+         "$DEST"/scripts/search "$DEST"/scripts/task "$DEST"/scripts/doctor \
          "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
          "$DEST"/scripts/hooks/* 2>/dev/null || true
 

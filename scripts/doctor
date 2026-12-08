@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""One health check for this project. Read-only: reports, never changes anything.
+
+Usage: scripts/doctor
+Checks setup, tools, session memory hooks, the Second Brain link, memory freshness,
+wiki lint and secret protection. Exit code 1 if any WARN.
+"""
+import datetime as dt
+import filecmp
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WIKI = ROOT / "wiki"
+warns = 0
+
+
+def ok(msg):
+    print(f"  [ OK ] {msg}")
+
+
+def warn(msg):
+    global warns
+    warns += 1
+    print(f"  [WARN] {msg}")
+
+
+def info(msg):
+    print(f"  [INFO] {msg}")
+
+
+def read(p):
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def run(cmd):
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=120,
+                           stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        return r.returncode, r.stdout
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return -1, str(e)
+
+
+def main():
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__)
+        return 0
+    cfg = read(ROOT / "config.yaml")
+    print(f"Doctor: {ROOT} ({dt.date.today()})")
+
+    print("1. Project")
+    if re.search(r"{{[A-Z_]+}}", cfg + read(ROOT / "AGENTS.md")):
+        warn("placeholders not filled: this is the kit, or new-project did not finish")
+    else:
+        ok("placeholders filled")
+    v = re.search(r'kit_version:\s*"([^"]+)"', cfg)
+    info(f"kit version {v.group(1) if v else 'unknown'}")
+
+    print("2. Tools")
+    ok(f"python {sys.version.split()[0]}") if sys.version_info >= (3, 8) else warn("python 3.8+ needed")
+    for tool, need in (("bash", True), ("git", True), ("gitleaks", False)):
+        if shutil.which(tool):
+            ok(f"{tool} found")
+        elif need:
+            warn(f"{tool} not found")
+        else:
+            info(f"{tool} not installed (optional, stronger secret scan)")
+
+    print("3. Session memory (Claude Code hooks)")
+    settings = read(ROOT / ".claude" / "settings.json")
+    events = [e for e in ("SessionStart", "Stop", "SessionEnd") if f'"{e}"' in settings]
+    if "session-memory" in settings and len(events) == 3:
+        ok("hooks configured in .claude/settings.json: " + ", ".join(events))
+    else:
+        warn("session memory hooks missing from .claude/settings.json (copy it from the kit)")
+    missing = ROOT / ".claude" / "state" / "handoff-missing.txt"
+    if missing.exists() and missing.stat().st_mtime > (WIKI / "handoff.md").stat().st_mtime:
+        warn("last session ended without updating wiki/handoff.md (the next session will be told)")
+    info("other tools (Codex, Gemini, local models) follow the reading order in AGENTS.md")
+
+    print("4. Second Brain link")
+    m = re.search(r'(?ms)^central_inbox:.*?^\s*path:\s*"([^"]*)"', cfg)
+    inbox = m.group(1).strip() if m else ""
+    if not inbox:
+        warn("central_inbox.path not set in config.yaml (send-upward and search --central need it)")
+    elif "://" in inbox:
+        warn("central_inbox.path must be a local folder, not a URL")
+    elif Path(inbox).is_dir():
+        ok(f"inbox found: {inbox}")
+    else:
+        warn(f"inbox folder not found: {inbox}")
+
+    print("5. Memory")
+    handoff = WIKI / "handoff.md"
+    if handoff.exists():
+        age = (dt.datetime.now() - dt.datetime.fromtimestamp(handoff.stat().st_mtime)).days
+        info(f"handoff last changed {age} day(s) ago")
+    else:
+        warn("wiki/handoff.md missing")
+    tasks = read(WIKI / "tasks.md")
+    if tasks:
+        info(f"open tasks: {len(re.findall(r'(?m)^- \[ \] ', tasks))}")
+    else:
+        warn("wiki/tasks.md missing (copy it from the kit)")
+    pending = len(re.findall(r"\| PENDING \|", read(WIKI / "status.md")))
+    info(f"owner decisions pending in wiki/status.md: {pending}")
+    unsent = [p.name for p in sorted((WIKI / "proposals").glob("*.md"))
+              if re.search(r"(?m)^- \*\*Kind:\*\* (lesson|register)\s*$", read(p))
+              and not re.search(r"(?m)^Sent upward: ", read(p))]
+    info(f"upward proposals not sent yet: {len(unsent)}")
+
+    print("6. Wiki lint")
+    code, out = run([sys.executable, "scripts/lint"])
+    m = re.search(r"(\d+) error\(s\), (\d+) warning\(s\)", out)
+    if not m:
+        warn("scripts/lint did not run")
+    elif int(m.group(1)):
+        warn(f"lint: {m.group(1)} error(s), {m.group(2)} warning(s); run scripts/lint")
+    else:
+        ok(f"lint: 0 errors, {m.group(2)} warning(s)")
+
+    print("7. Secret protection")
+    hook = ROOT / ".git" / "hooks" / "pre-commit"
+    if not (ROOT / ".git").is_dir():
+        info("not a git repository yet")
+    elif hook.exists() and filecmp.cmp(hook, ROOT / "scripts" / "hooks" / "pre-commit", shallow=False):
+        ok("pre-commit secret check installed")
+    else:
+        warn("pre-commit secret check not installed (scripts/setup-security --install-pre-commit)")
+    code, out = run(["bash", "scripts/setup-security"])
+    m = re.search(r"Result: (\d+) warning", out)
+    if not m:
+        warn("scripts/setup-security did not run")
+    elif int(m.group(1)):
+        warn(f"setup-security: {m.group(1)} warning(s); run scripts/setup-security")
+    else:
+        ok("setup-security: no warnings")
+
+    print(f"\nResult: {warns} warning(s).")
+    return 1 if warns else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

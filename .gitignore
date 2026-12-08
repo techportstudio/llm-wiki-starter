@@ -13,6 +13,11 @@ service-account*.json
 # Private raw material (PENDING owner decision on what else in raw/ is committed)
 raw/private/
 
+# Agent tool state (session memory hooks) and personal settings
+.claude/state/
+.claude/settings.local.json
+.obsidian/workspace*.json
+
 # Build caches and temp files
 node_modules/
 __pycache__/

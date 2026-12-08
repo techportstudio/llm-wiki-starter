@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.2.0)
+# LLM Wiki Starter Kit (v0.3.0)
 
 ## Why use this kit
 
@@ -41,6 +41,24 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `build-index` | Rebuilds page lists in `wiki/index.md` | Only with `--apply` |
 | `cleanup` | Monthly: log archive, stale flags, secrets check, index | Only with `--apply` |
 | `digest` | Recent log, open proposals, pending decisions | No |
+| `task` | Add, finish and list work items in `wiki/tasks.md` | `wiki/tasks.md` |
+| `search` | Ranked search of the wiki; `--central` adds the Second Brain (read-only) | No |
+| `doctor` | One health check: setup, hooks, Second Brain link, lint, secrets | No |
+| `hooks/session-memory` | Claude Code hooks: load memory at start, keep the handoff current | Only `.claude/state/` |
+
+## Session memory (automatic in Claude Code)
+Every project ships `.claude/settings.json` with three hooks:
+- **Start:** the agent gets the last handoff, open tasks, pending decisions and recent log
+  before you type anything.
+- **While working:** when files changed since `wiki/handoff.md` was last updated, the agent
+  is asked once to update it (at most every 30 minutes; `session.handoff_reminder_minutes`
+  in `config.yaml`, 0 turns it off).
+- **End:** if the session closes with an out-of-date handoff, the next session is told
+  which files changed and updates it first.
+
+The handoff is plain Markdown, so Codex, Gemini or a local model can continue from it;
+`AGENTS.md` tells every tool to read it first. Hooks write only to `.claude/state/`
+(git-ignored); the agent writes the wiki.
 
 ## Sending knowledge up to a Second Brain
 Upward proposals use the Second Brain's inbox format, so its checks accept them as-is.
@@ -56,5 +74,6 @@ Set `central_inbox.path` in `config.yaml` once, or pass `--inbox DIR`.
 ## Policy versus enforced
 See `rules/controls.md`. Out of the box every protection is written policy except
 `.gitignore`, which `setup-security` can test once the project is a Git repo.
-The pre-commit hook and the Claude Code path hook ship but are not installed.
+The pre-commit hook and the Claude Code path hook ship but are not installed. The session
+memory hooks are on by default; they load and remind, they do not protect anything.
 The `lnk` approval hooks named in the original spec are not included.

@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Search the project wiki (and, if asked, the Second Brain wiki). Read-only.
+
+Usage: scripts/search WORDS... [--central] [--only-central] [-n N]
+  --central        also search the Second Brain wiki (the folder next to central_inbox.path)
+  --only-central   search only the Second Brain wiki
+  -n N             show at most N pages (default 8)
+Pages matching more of the words rank first; matches in titles and headings count more.
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def central_wiki():
+    text = (ROOT / "config.yaml").read_text(encoding="utf-8", errors="replace")
+    m = re.search(r'(?ms)^central_inbox:.*?^\s*path:\s*"([^"]*)"', text)
+    if not m or not m.group(1).strip():
+        sys.exit("search: central_inbox.path is not set in config.yaml")
+    wiki = Path(m.group(1)).parent / "wiki"
+    if not wiki.is_dir():
+        sys.exit(f"search: Second Brain wiki not found at {wiki}")
+    return wiki
+
+
+def files(base, label):
+    for p in sorted(base.rglob("*.md")):
+        if "_templates" not in p.parts:
+            yield label, base, p
+
+
+def score(path, text, terms):
+    lines = text.splitlines()
+    hits, total, matched = [], 0, set()
+    name = path.stem.casefold()
+    for t in terms:
+        if t in name:
+            total += 5
+            matched.add(t)
+    for no, line in enumerate(lines, 1):
+        low = line.casefold()
+        found = [t for t in terms if t in low]
+        if not found:
+            continue
+        weight = 3 if line.startswith("#") or low.startswith("title:") else 1
+        total += weight * sum(low.count(t) for t in found)
+        matched.update(found)
+        hits.append((len(set(found)), no, line.strip()))
+    hits.sort(key=lambda h: (-h[0], h[1]))
+    return len(matched), total, hits[:3]
+
+
+def main(args):
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    limit, central, only, words = 8, False, False, []
+    it = iter(args)
+    for a in it:
+        if a == "-n":
+            limit = int(next(it, "8"))
+        elif a == "--central":
+            central = True
+        elif a == "--only-central":
+            central = only = True
+        else:
+            words.append(a)
+    terms = sorted({w.casefold() for w in " ".join(words).split() if len(w) >= 2})
+    if not terms:
+        sys.exit("search: give at least one word of two or more letters")
+    sources = [] if only else list(files(ROOT / "wiki", "project"))
+    if central:
+        sources += list(files(central_wiki(), "second-brain"))
+    results = []
+    for label, base, p in sources:
+        n, s, hits = score(p, p.read_text(encoding="utf-8", errors="replace"), terms)
+        if n:
+            results.append((n, s, label, p.relative_to(base.parent).as_posix(), hits))
+    results.sort(key=lambda r: (-r[0], -r[1], r[3]))
+    if not results:
+        print(f"No pages match: {' '.join(terms)}")
+        return 1
+    for n, s, label, rel, hits in results[:limit]:
+        print(f"{rel}  [{label}, {n}/{len(terms)} words]")
+        for _, no, line in hits:
+            print(f"   {no}: {line[:110]}")
+    if len(results) > limit:
+        print(f"({len(results) - limit} more pages; use -n to show more)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

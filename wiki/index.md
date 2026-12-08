@@ -14,6 +14,7 @@ Map of all project memory. Rebuild the page list with `scripts/build-index --app
 - [Lessons](lessons.md): what worked and what did not
 - [Catalog](catalog.md): reusable components, functions and scripts
 - [Handoff](handoff.md): notes for the next session or model
+- [Tasks](tasks.md): open and done work items
 - [Proposals](proposals/README.md): proposed changes to protected files and upward lessons
 
 <!-- BEGIN AUTO PAGES -->

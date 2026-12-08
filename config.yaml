@@ -5,7 +5,7 @@ project:
   type: "{{PROJECT_TYPE}}"
   owner: "{{OWNER_NAME}}"
   created: "{{CREATED_DATE}}"
-  kit_version: "0.2.0"
+  kit_version: "0.3.0"
 
 paths:
   rulebook: AGENTS.md
@@ -21,6 +21,9 @@ wiki:
   source_id_prefix: "SRC-"
   log_archive_after_days: 30
   stale_flag_after_days: 90   # flag for review only; age is not proof a page is wrong
+
+session:
+  handoff_reminder_minutes: 30   # Claude Code hook reminds to update wiki/handoff.md; 0 = off
 
 # Step adapters: which tool or provider handles each workflow step.
 # "manual" means the agent does it in chat with no external service.

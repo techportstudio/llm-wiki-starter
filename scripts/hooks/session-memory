@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Session memory hooks for Claude Code: load context at start, keep the handoff current.
+
+Usage (wired in .claude/settings.json; reads the hook's JSON on stdin):
+  session-memory start   SessionStart: prints project memory, which becomes session context
+  session-memory stop    Stop: if files changed since wiki/handoff.md was last updated, asks
+                         the agent once to update it (at most every handoff_reminder_minutes)
+  session-memory end     SessionEnd: if the handoff is out of date, leaves a note so the next
+                         session updates it first
+
+Writes only to .claude/state/ (git-ignored). Never edits the wiki itself: the agent does.
+Does nothing in the kit folder (unfilled placeholders) or if anything goes wrong.
+"""
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
+WIKI = ROOT / "wiki"
+STATE = ROOT / ".claude" / "state"
+HANDOFF = WIKI / "handoff.md"
+MISSING = STATE / "handoff-missing.txt"
+SKIP_DIRS = {".git", ".claude", "node_modules", "__pycache__", ".venv", "venv", "dist",
+             "build", ".next", ".cache", ".obsidian", "tmp"}
+SKIP_FILES = {"wiki/handoff.md", "wiki/log.md"}
+
+
+def read(p):
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def cfg_int(key, default):
+    m = re.search(rf"(?m)^\s*{key}:\s*(\d+)", read(ROOT / "config.yaml"))
+    return int(m.group(1)) if m else default
+
+
+def mtime(p):
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def session_file(data, suffix):
+    sid = re.sub(r"[^A-Za-z0-9-]", "", str(data.get("session_id") or "unknown"))[:64]
+    return STATE / f"{sid}.{suffix}"
+
+
+def changed_since(ref, limit=20000):
+    """Project files modified after ref (seconds), skipping build and VCS folders."""
+    out, seen = [], 0
+    for dirpath, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for f in files:
+            seen += 1
+            if seen > limit:
+                return out
+            p = Path(dirpath) / f
+            r = p.relative_to(ROOT).as_posix()
+            if r not in SKIP_FILES and mtime(p) > ref:
+                out.append(r)
+    return sorted(out)
+
+
+def strip_front(text):
+    return re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S).strip()
+
+
+def first_lines(text, n):
+    lines = [l for l in text.splitlines() if l.strip()]
+    more = len(lines) - n
+    return "\n".join(lines[:n]) + (f"\n(... {more} more lines)" if more > 0 else "")
+
+
+def open_tasks():
+    return re.findall(r"(?m)^- \[ \] (.+)$", read(WIKI / "tasks.md"))
+
+
+def start(data):
+    STATE.mkdir(parents=True, exist_ok=True)
+    for old in list(STATE.glob("*.start")) + list(STATE.glob("*.reminded")):
+        if time.time() - mtime(old) > 7 * 86400:   # left behind by sessions that crashed
+            old.unlink()
+    session_file(data, "start").write_text(str(time.time()))
+    cfg = read(ROOT / "config.yaml")
+    name = re.search(r'(?m)^\s*name:\s*"?([^"\n]*)', cfg)
+    out = [f"# Project memory: {name.group(1) if name else ROOT.name}",
+           "(Loaded automatically by scripts/hooks/session-memory. Full map: wiki/index.md;"
+           " open other pages only when the task needs them.)", ""]
+    if MISSING.exists() and mtime(HANDOFF) < mtime(MISSING):
+        out += ["## Previous session ended without updating the handoff",
+                "Before new work, update wiki/handoff.md from these changes:",
+                first_lines(read(MISSING), 20), ""]
+    out += ["## Last handoff (wiki/handoff.md)", first_lines(strip_front(read(HANDOFF)), 30), ""]
+    tasks = open_tasks()
+    out += [f"## Open tasks ({len(tasks)}, wiki/tasks.md)"]
+    out += [f"- {t}" for t in tasks[:15]] or ["- (none)"]
+    if len(tasks) > 15:
+        out.append(f"- (... {len(tasks) - 15} more)")
+    pending = len(re.findall(r"\| PENDING \|", read(WIKI / "status.md")))
+    if pending:
+        out += ["", f"Owner decisions pending in wiki/status.md: {pending}"]
+    logs = re.findall(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] (.+)$", read(WIKI / "log.md"))[-5:]
+    if logs:
+        out += ["", "## Recent log (wiki/log.md)"] + [f"- {d} {t}" for d, t in logs]
+    print("\n".join(out))
+
+
+def stop(data):
+    if data.get("stop_hook_active"):
+        return
+    minutes = cfg_int("handoff_reminder_minutes", 30)
+    if minutes == 0:
+        return
+    now = time.time()
+    reminded = session_file(data, "reminded")
+    if now - mtime(reminded) < minutes * 60:
+        return
+    began = float(read(session_file(data, "start")) or 0)
+    changed = changed_since(max(mtime(HANDOFF), began))
+    if not changed:
+        return
+    STATE.mkdir(parents=True, exist_ok=True)
+    reminded.write_text(str(now))
+    shown = ", ".join(changed[:8]) + (f" and {len(changed) - 8} more" if len(changed) > 8 else "")
+    print(json.dumps({"decision": "block", "reason": (
+        f"Project memory: {len(changed)} file(s) changed since wiki/handoff.md was last updated "
+        f"({shown}). Overwrite wiki/handoff.md now, in a few lines: date and model, task, done, "
+        "pending, flags and risks, files touched. Then finish your reply. "
+        "If nothing worth recording happened, leave it and finish.")}))
+
+
+def end(data):
+    began = float(read(session_file(data, "start")) or 0)
+    changed = changed_since(max(mtime(HANDOFF), began)) if began else []
+    if changed:
+        STATE.mkdir(parents=True, exist_ok=True)
+        MISSING.write_text(f"Session ended {dt.datetime.now():%Y-%m-%d %H:%M}; files changed after "
+                           "the last handoff update:\n" + "\n".join(f"- {c}" for c in changed[:20]) +
+                           (f"\n- (... {len(changed) - 20} more)" if len(changed) > 20 else "") + "\n")
+    for suffix in ("start", "reminded"):
+        try:
+            session_file(data, suffix).unlink()
+        except OSError:
+            pass
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    if mode in ("-h", "--help") or mode not in ("start", "stop", "end"):
+        print(__doc__)
+        return
+    if re.search(r"{{[A-Z_]+}}", read(ROOT / "config.yaml")) or not WIKI.is_dir():
+        return   # the kit itself, or not a project
+    try:
+        data = json.load(sys.stdin)
+    except Exception:
+        data = {}
+    {"start": start, "stop": stop, "end": end}[mode](data)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:   # a memory hook must never break the session
+        print(f"session-memory: skipped ({type(e).__name__})", file=sys.stderr)
+    sys.exit(0)

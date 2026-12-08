@@ -5,10 +5,12 @@ This file is the single source of truth for every AI agent. Keep it under 100 li
 
 ## Reading order (every session)
 1. This file.
-2. `wiki/index.md` (map of all memory pages).
-3. The last 5 entries of `wiki/log.md`.
-4. Only the `wiki/` pages the current task needs.
-5. The central Second Brain index only when company-wide knowledge is explicitly needed.
+2. `wiki/handoff.md` (last session) and the open tasks in `wiki/tasks.md`.
+3. `wiki/index.md` (map of all memory pages) and the last 5 entries of `wiki/log.md`.
+4. Only the `wiki/` pages the current task needs. `scripts/search WORDS` finds them.
+5. The central Second Brain only when cross-project knowledge is explicitly needed
+   (`scripts/search --central WORDS`, read-only).
+Claude Code loads items 2-3 automatically at session start (`scripts/hooks/session-memory`).
 
 ## Layout
 - `raw/`: immutable source originals. Read them, never edit, move or delete them.
@@ -61,8 +63,12 @@ Propose repairs; never silently rewrite disputed facts, delete pages or archive 
 Record findings and accepted changes in `wiki/log.md`.
 Age alone does not make a page wrong; use source dates and newer evidence.
 
-## Session end and model switch
-Write `wiki/handoff.md`: done, pending, flags, files touched. Append to `wiki/log.md`.
+## Session end, model switch, tasks
+Overwrite `wiki/handoff.md` when work is done or before switching tools: done, pending,
+flags, files touched. Append a `handoff` entry to `wiki/log.md` at session end.
+Claude Code is reminded by a hook when files changed since the last handoff.
+Track work items in `wiki/tasks.md` with `scripts/task add|done|list`.
+`scripts/doctor` checks the whole setup.
 
 ## Catalog
 Record reusable components, functions and scripts in `wiki/catalog.md` with path and dependencies.
