@@ -172,9 +172,12 @@ N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
 done
 chmod +x "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
          "$DEST"/scripts/new-lesson "$DEST"/scripts/send-upward "$DEST"/scripts/link-second-brain \
-         "$DEST"/scripts/search "$DEST"/scripts/task "$DEST"/scripts/doctor \
+         "$DEST"/scripts/search "$DEST"/scripts/task "$DEST"/scripts/doctor "$DEST"/scripts/sync-skills \
          "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
          "$DEST"/scripts/hooks/* 2>/dev/null || true
+
+# Make approved skills load in Claude Code (.claude/skills) and Codex/Gemini (.agents/skills).
+python3 "$DEST/scripts/sync-skills" --quiet >/dev/null || echo "new-project: skills not synced (run scripts/sync-skills)" >&2
 
 # Link to the Second Brain and draft the registration. Nothing leaves the project.
 REG_FILE=""

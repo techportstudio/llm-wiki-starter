@@ -16,6 +16,8 @@ Claude Code loads items 2-3 automatically at session start (`scripts/hooks/sessi
 - `raw/`: immutable source originals. Read them, never edit, move or delete them.
 - `wiki/`: LLM-maintained synthesis. `wiki/sources.md` is the source index.
 - `rules/`, `skills/`: PROTECTED. Change only through `wiki/proposals/` plus owner approval.
+- Approved skills are copied to `.claude/skills/` and `.agents/skills/` so Claude Code, Codex
+  and Gemini load them. Never edit the copies; after `skills/` changes, run `scripts/sync-skills`.
 - `prompts/` templates, `src/` code, `output/` deliverables awaiting owner review.
 - `config.yaml` settings; secrets live only in `.env` (git-ignored).
 

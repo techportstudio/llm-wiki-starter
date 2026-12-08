@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Make approved skills from skills/ load automatically in Claude Code, Codex and Gemini CLI.
+
+Usage: scripts/sync-skills            copy approved skills into .claude/skills/ and .agents/skills/
+       scripts/sync-skills --check    show what would change, change nothing
+       scripts/sync-skills --quiet    print only changes (used by the session-start hook)
+
+Approved means:
+  skills/own/<name>/SKILL.md     every folder (this folder is protected: owner-approved)
+  skills/github/<name>/SKILL.md  only if skills/github/README.md has a row for <name>
+                                 with the "Reviewed by" column filled in
+Copies go to .claude/skills/<name>/ (Claude Code) and .agents/skills/<name>/ (Codex CLI and
+Gemini CLI), each with a .from-kit marker. They are committed with the project, so a
+fresh clone on another computer has them without running anything. Folders there without the
+marker are yours and are never touched. A copy whose source was removed or is no longer
+approved is removed. skills/ itself is never changed.
+"""
+import re
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "skills"
+DESTS = [ROOT / ".claude" / "skills", ROOT / ".agents" / "skills"]
+MARK = ".from-kit"
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
+def reviewed_github():
+    """Folder names in skills/github/README.md whose last table column is filled in."""
+    ok = set()
+    try:
+        text = (SRC / "github" / "README.md").read_text(encoding="utf-8")
+    except OSError:
+        return ok
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 6 or cells[0] in ("Skill", "") or set(cells[0]) <= set("-: "):
+            continue
+        if cells[-1]:
+            ok.add(cells[0].strip("`"))
+    return ok
+
+
+def approved():
+    found, skipped = {}, []
+    reviewed = reviewed_github()
+    for kind in ("own", "github"):
+        base = SRC / kind
+        if not base.is_dir():
+            continue
+        for d in sorted(p for p in base.iterdir() if p.is_dir()):
+            if not (d / "SKILL.md").is_file():
+                continue
+            if not NAME.match(d.name):
+                skipped.append(f"{kind}/{d.name}: folder name not allowed")
+            elif kind == "github" and d.name not in reviewed:
+                skipped.append(f"github/{d.name}: not reviewed in skills/github/README.md")
+            elif d.name in found:
+                skipped.append(f"{kind}/{d.name}: same name as {found[d.name].parent.name}/{d.name}")
+            else:
+                found[d.name] = d
+    return found, skipped
+
+
+def same(a, b):
+    fa = sorted(p.relative_to(a) for p in a.rglob("*") if p.is_file())
+    fb = sorted(p.relative_to(b) for p in b.rglob("*") if p.is_file() and p.name != MARK)
+    return fa == fb and all((a / f).read_bytes() == (b / f).read_bytes() for f in fa)
+
+
+def main(args):
+    if "-h" in args or "--help" in args:
+        print(__doc__)
+        return 0
+    check, quiet = "--check" in args, "--quiet" in args
+    want, skipped = approved()
+    changes, notes = [], []
+    for base in DESTS:
+        where = base.relative_to(ROOT).as_posix()
+        for name, src in want.items():
+            dest = base / name
+            if dest.exists() and not (dest / MARK).exists():
+                notes.append(f"kept your own {where}/{name} (not from the kit); rename one of them")
+                continue
+            if dest.exists() and same(src, dest):
+                continue
+            changes.append(f"{'update' if dest.exists() else 'add'} {where}/{name} (from skills/{src.parent.name}/{name})")
+            if not check:
+                if dest.exists():
+                    shutil.rmtree(dest)
+                base.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(src, dest, symlinks=False)
+                (dest / MARK).write_text(f"skills/{src.parent.name}/{name}\n", encoding="utf-8")
+        if base.is_dir():
+            for dest in sorted(p for p in base.iterdir() if p.is_dir() and (p / MARK).exists()):
+                if dest.name not in want:
+                    changes.append(f"remove {where}/{dest.name} (source removed or no longer approved)")
+                    if not check:
+                        shutil.rmtree(dest)
+    for line in changes:
+        print(f"  {'would ' if check else ''}{line}")
+    if not quiet:
+        for line in skipped + notes:
+            print(f"  skipped: {line}")
+        if not changes:
+            print(f"  Skills up to date in .claude/skills and .agents/skills ({len(want)} approved).")
+    elif notes:
+        for line in notes:
+            print(f"  skipped: {line}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
