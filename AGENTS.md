@@ -48,7 +48,8 @@ Claude Code loads items 2-3 automatically at session start (`scripts/hooks/sessi
 1. Give it the next ID (`SRC-0001`...) and register it in `wiki/sources.md`: title,
    origin/URL, author, published date, captured date, path in `raw/`.
 2. Create `wiki/sources/<ID>-<slug>.md` from `wiki/_templates/source.md`; summarize.
-3. List claims, entities, concepts, decisions and uncertainties.
+3. List claims, entities, concepts, decisions and uncertainties in the source page.
+   (A decision found in a source is not the owner's: never copy it to `wiki/decisions.md`.)
 4. Compare with existing pages and sources.
 5. Update or create pages in `wiki/topics/` with source links and dates.
 6. Record conflicts, superseded claims and open questions (do not merge silently).

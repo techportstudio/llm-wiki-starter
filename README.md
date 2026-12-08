@@ -107,6 +107,11 @@ To continue on another computer or in another AI tool (Codex, Gemini), push the 
 its own private repository, clone it there, and open it: `AGENTS.md` points every tool to
 the handoff first.
 
+## Requirements
+Bash and Python 3.8+ on macOS, Linux, WSL or Git Bash on Windows. If `python3` is not found on
+Windows, run scripts as `scripts/py scripts/<name>`; the Claude Code hooks already go through
+`scripts/py`, which picks `python3`, `python` or `py -3`.
+
 ## About this folder
 This folder is both the kit and a blank project template. Placeholders like
 `{{PROJECT_NAME}}` are filled in when you create a project.
@@ -139,6 +144,7 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `cleanup` | Monthly: archives old log entries and done tasks, stale flags, secrets check, index | Only with `--apply` |
 | `digest` | Recent log, open proposals, pending decisions | No |
 | `sync-skills` | Makes approved skills load in Claude Code, Codex and Gemini | `.claude/skills/`, `.agents/skills/` |
+| `py` | Runs a Python script with whichever Python 3 is installed (Windows-safe) | No |
 | `task` | Add, finish, list and archive work items in `wiki/tasks.md` | `wiki/tasks.md` |
 | `search` | Ranked search of the wiki; `--central` adds the Second Brain (read-only) | No |
 | `doctor` | One health check: setup, hooks, skills, Second Brain link, cleanup, lint, secrets | No |

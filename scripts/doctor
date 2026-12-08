@@ -85,6 +85,8 @@ def main():
 
     print("2. Tools")
     ok(f"python {sys.version.split()[0]}") if sys.version_info >= (3, 8) else warn("python 3.8+ needed")
+    if not shutil.which("python3"):
+        info("no 'python3' command: hooks still work through scripts/py; run scripts as 'scripts/py scripts/<name>'")
     for tool, need in (("bash", True), ("git", True), ("gitleaks", False)):
         if shutil.which(tool):
             ok(f"{tool} found")
