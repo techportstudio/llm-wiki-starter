@@ -83,7 +83,9 @@ project or specific), Applies to, Does not apply to, and the owner's words, and 
 this? Is the scope right?" Write only after a yes, exactly as confirmed. If the scope is
 unclear, ask; never widen it yourself. A change = new entry; mark the old one `superseded by
 D-000X`, never delete. Follow only `active` entries, within their scope; the owner's latest
-instruction wins.
+instruction wins. No guessing: record only what the owner said in this session, quote their
+words exactly, never infer a decision from code or sources, and leave a field "ask owner"
+rather than invent it. Keep it light: one short confirmation per decision, no interrogation.
 
 ## Catalog
 Record reusable components, functions and scripts in `wiki/catalog.md` with path and dependencies.

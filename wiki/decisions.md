@@ -7,6 +7,7 @@ updated: {{CREATED_DATE}}
 One entry per decision. Never delete; mark superseded entries instead.
 Agents add an entry only after the owner confirms it and its scope (AGENTS.md, Decisions).
 Follow only `active` entries, and only within their scope.
+Never invent an entry, a reason or the owner's words; unknown fields say "ask owner".
 
 <!-- Template:
 ## D-0001 | <short title>
