@@ -22,8 +22,9 @@ Clone the kit once with `git clone`. Then, from the kit folder, run
 Open the new folder in Claude Code, Codex or Gemini.
 
 **…set it up the first time on a computer?**
-Run `scripts/link-second-brain "C:/.../second-brain/inbox"` once. In each project, also run
-`scripts/setup-security --install-pre-commit` once to turn on the secret check.
+Run `scripts/link-second-brain "C:/.../second-brain/inbox"` once. Projects created with `--git`
+get the secret check automatically. For any other project, Claude Code reminds you, and
+`scripts/setup-security --install-pre-commit` turns it on.
 
 **…use the kit on a project I started without it?**
 There is no import command. Create a kit project with `scripts/new-project`, move your code

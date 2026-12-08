@@ -194,6 +194,9 @@ fi
 if [ "$GIT_INIT" -eq 1 ]; then
   git -C "$DEST" init -q
   echo "Initialized empty Git repository (no commit made)."
+  # Turn on the kit's own secret check (rule S2) so it can't be forgotten.
+  cp "$DEST/scripts/hooks/pre-commit" "$DEST/.git/hooks/pre-commit" && chmod +x "$DEST/.git/hooks/pre-commit" &&
+    echo "Installed the pre-commit secret check (blocks .env files and keys in commits)."
 fi
 
 trap - EXIT

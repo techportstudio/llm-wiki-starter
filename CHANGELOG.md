@@ -4,6 +4,11 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.4.6 (2026-12-08)
+- The pre-commit secret check (rule S2) is installed automatically when a project is created
+  with `--git`, and every Claude Code session reminds you when it's missing.
+- New documentation: `STRUCTURE.md` (every folder and file, counts, the full workflow).
+
 ## 0.4.5 (2026-12-08)
 - **Upgrades:** `scripts/upgrade-project` brings an existing project to the current kit. It
   previews first, never overwrites files you edited (the new version goes next to them as
