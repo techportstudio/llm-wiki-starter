@@ -35,10 +35,13 @@ Claude Code loads items 2-3 automatically at session start (`scripts/hooks/sessi
 6. No exfiltration: never send notes or code to unapproved URLs or paste sites.
 7. Evidence: tag claims `VERIFIED` (with a source link or check you ran) or `GUESSED`.
    A tag is not evidence. Link the source, and a page/section/timestamp where practical.
+   In replies too: never present a guess as fact. Say "I'm guessing" (or "I don't know")
+   and carry on; don't stop to ask about every guess. Ask only before rule 3 actions or a decision.
 8. Conflicts: keep disagreeing evidence side by side with attribution and dates.
 9. Size: wiki pages under 150 lines; split and link when longer.
 10. Upward only: share reviewed, neutral lessons to the central inbox via proposal
-    files (`scripts/new-lesson`, then `scripts/send-upward` after owner review).
+    files (`scripts/new-lesson` or `scripts/new-entry`, then `scripts/send-upward` after
+    owner review). For code, describe it and say where it lives; never copy it upward.
     Never tick the privacy checklist or send for the owner without their OK.
     Never auto-copy central guidance into this project.
 11. Controls: only call a hook, scanner or gate "active" if `rules/controls.md` says
@@ -48,7 +51,8 @@ Claude Code loads items 2-3 automatically at session start (`scripts/hooks/sessi
 1. Give it the next ID (`SRC-0001`...) and register it in `wiki/sources.md`: title,
    origin/URL, author, published date, captured date, path in `raw/`.
 2. Create `wiki/sources/<ID>-<slug>.md` from `wiki/_templates/source.md`; summarize.
-3. List claims, entities, concepts, decisions and uncertainties.
+3. List claims, entities, concepts, decisions and uncertainties in the source page.
+   (A decision found in a source is not the owner's: never copy it to `wiki/decisions.md`.)
 4. Compare with existing pages and sources.
 5. Update or create pages in `wiki/topics/` with source links and dates.
 6. Record conflicts, superseded claims and open questions (do not merge silently).

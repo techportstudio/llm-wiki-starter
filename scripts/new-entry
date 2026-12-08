@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Start an upward entry of a specific type for the central Second Brain.
+#   tool    a tool, API or skill worth recommending (or avoiding)  -> wiki/tools.md
+#   code    a reusable component or script, described, never copied -> wiki/components.md
+#   source  an article, doc or video worth keeping                  -> wiki/references.md
+# Creates wiki/proposals/YYYY-MM-DD-<project>-<title>.md in the Second Brain's lesson format.
+# Sends nothing: fill in the TODOs, tick the checklist, then run scripts/send-upward.
+#
+# Usage: scripts/new-entry --type tool|code|source --title TEXT [--help]
+set -euo pipefail
+exec </dev/null
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+. scripts/_upward.sh
+require_project
+
+TYPE=""; TITLE=""
+while [ $# -gt 0 ]; do case "$1" in
+  --type)  TYPE="$2"; shift 2 ;;
+  --title) TITLE="$2"; shift 2 ;;
+  -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "unknown option: $1 (see --help)" >&2; exit 1 ;;
+esac; done
+[ -n "$TITLE" ] || { echo "new-entry: --title is required (see --help)" >&2; exit 1; }
+[[ "$TITLE" == *$'\n'* ]] && { echo "new-entry: title must be one line" >&2; exit 1; }
+case "$TYPE" in
+  tool)   TARGET="tools"
+          DETAILS="- **Verdict:** TODO: use, use with care, or avoid, and for what
+- **Version:** TODO: version or date you tested
+- **Tradeoffs:** TODO
+- **Link:** TODO: official page or repository" ;;
+  code)   TARGET="components"
+          DETAILS="- **What it does:** TODO: one sentence
+- **Where it lives:** TODO: path in this project (see wiki/catalog.md); never paste the code
+- **Language / stack:** TODO
+- **Dependencies:** TODO
+- **Licence / ownership:** TODO: who owns it, can other projects reuse it (rule 12)" ;;
+  source) TARGET="references"
+          DETAILS="- **Link:** TODO: URL
+- **Author / publisher:** TODO
+- **Published:** TODO: YYYY-MM-DD
+- **Why it is worth keeping:** TODO: one or two sentences
+- **Key points:** TODO: short bullets in your own words, no copied text" ;;
+  *) echo "new-entry: --type must be tool, code or source (see --help)" >&2; exit 1 ;;
+esac
+
+NAME="$(cfg_project name)"; TODAY="$(date +%Y-%m-%d)"
+SLUG="$(slugify "$TITLE" | cut -c1-50 | sed 's/-*$//')"
+[ -n "$SLUG" ] || { echo "new-entry: title needs at least one letter or digit" >&2; exit 1; }
+FILE="wiki/proposals/$TODAY-$(slugify "$NAME")-$SLUG.md"
+[ -e "$FILE" ] && { echo "exists, not overwritten: $FILE"; exit 0; }
+
+cat > "$FILE" <<MD
+# $TITLE
+
+## Summary
+
+TODO: two or three neutral sentences. No project style, no client names, no code.
+
+## Details ($TYPE)
+
+$DETAILS
+
+## Provenance
+
+- **Kind:** lesson
+- **Entry type:** $TYPE
+- **Source project:** $NAME
+- **Evidence:** TODO: link the reviewer can open
+- **Source date:** TODO: YYYY-MM-DD
+- **Observed:** $TODAY
+- **Version/context:** TODO
+- **Fact status:** TODO: VERIFIED or GUESSED
+- **Confidence:** TODO: high, medium, or low
+- **Limitations:** TODO
+- **Target page:** wiki/$TARGET.md
+
+## Privacy checklist
+
+Tick each box only after checking. A scan can flag problems; it cannot clear them.
+
+- [ ] No secrets, keys, passwords, or connection strings
+- [ ] No brand voice, channel rules, or project style
+- [ ] No raw code or project files
+- [ ] No personal or customer data
+- [ ] The source project allows this to be shared across projects
+
+## Owner decision
+
+- **Decision:**
+- **Date:**
+- **Reason:**
+MD
+echo "Wrote $FILE"
+echo "Next: fill in the TODOs, tick the checklist, then run: scripts/send-upward $FILE"

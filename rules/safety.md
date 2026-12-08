@@ -1,5 +1,7 @@
 # Safety rules S1 to S9 (PROTECTED)
 
+Wording of S8 and S9 approved by the owner on 2026-12-08.
+
 These are written POLICY. Which ones are also technically enforced is tracked in
 `controls.md`. Do not describe a rule as enforced unless `controls.md` says so.
 
@@ -13,7 +15,7 @@ These are written POLICY. Which ones are also technically enforced is tracked in
 - **S5 Packages**: installing external packages needs owner approval.
 - **S6 Execution**: running untrusted or downloaded code needs owner approval.
 - **S7 Incident response**: if a secret is exposed, follow `incident.md` at once.
-- **S8 Destructive actions** (GUESSED wording; spec named S1 to S9 but defined S1 to S7):
-  no deletion, deployment or spending without explicit owner confirmation.
-- **S9 Boundaries** (GUESSED wording): no automatic downward sync from central
-  guidance; upward sharing only through reviewed proposal files.
+- **S8 Destructive actions**: no deleting, deploying, spending money, committing, pushing,
+  merging or rewriting Git history without the owner's explicit confirmation in the session.
+- **S9 Boundaries**: no automatic downward sync from central guidance; upward sharing only
+  through reviewed proposal files.

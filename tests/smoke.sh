@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Smoke test for the kit: creates a linked project in a temp folder and runs every script.
+# Run locally with: bash tests/smoke.sh   (also run by .github/workflows/test.yml)
+set -euo pipefail
+KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+export LLM_WIKI_SETTINGS="$TMP/settings"
+PY="bash $KIT/scripts/py"
+step() { echo; echo "== $*"; }
+native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+step "Second Brain inbox and link"
+mkdir -p "$TMP/sb/inbox"
+printf -- '- **Kind:** register\n' > "$TMP/sb/inbox/_TEMPLATE-register.md"
+bash "$KIT/scripts/link-second-brain" "$TMP/sb/inbox"
+
+step "new-project"
+bash "$KIT/scripts/new-project" --name smoke --type web-app --owner Tester --dest "$TMP/p" --git
+cd "$TMP/p"
+grep -q 'kit_version' config.yaml || fail "config.yaml missing kit_version"
+grep -rq '{{PROJECT_NAME}}' AGENTS.md config.yaml && fail "placeholders not filled"
+ls wiki/proposals/*-register.md >/dev/null || fail "registration draft missing"
+[ -f .claude/skills/ingest-source/SKILL.md ] || fail "Claude skill not synced"
+[ -f .agents/skills/ingest-source/SKILL.md ] || fail "Codex/Gemini skill not synced"
+[ ! -e scripts/new-project ] && [ ! -e scripts/upgrade-project ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] || fail "kit-only files copied"
+
+step "lint, index, digest, search, doctor"
+out="$($PY scripts/lint)"; grep -q ' 0 error(s)' <<<"$out" || fail "lint errors"
+$PY scripts/build-index >/dev/null
+$PY scripts/digest >/dev/null
+$PY scripts/search handoff >/dev/null || true
+$PY scripts/doctor > doctor.txt || true
+grep -q 'placeholders filled' doctor.txt || fail "doctor: placeholders"
+grep -q 'inbox found' doctor.txt || fail "doctor: Second Brain link"
+grep -q 'approved skills loaded' doctor.txt || fail "doctor: skills"
+
+step "tasks and cleanup"
+out="$($PY scripts/task add "first task")"; grep -q 'T-001' <<<"$out" || fail "task add"
+$PY scripts/task done T-001 >/dev/null
+bash scripts/cleanup >/dev/null
+bash scripts/cleanup --apply >/dev/null
+grep -q 'Monthly cleanup' wiki/log.md || fail "cleanup not logged"
+
+step "session-memory hooks"
+export CLAUDE_PROJECT_DIR="$(native "$TMP/p")"
+out="$(echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory start)"; grep -q '# Project memory: smoke' <<<"$out" || fail "start hook"
+echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory stop >/dev/null
+echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory end >/dev/null
+
+step "path protection"
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/rules/safety.md"}}' "$(native "$TMP/p")" | $PY scripts/hooks/protect-paths 2>/dev/null && fail "rules/ not protected" || true
+
+step "send-upward"
+f="$(ls wiki/proposals/*-register.md)"
+bash scripts/send-upward "$f" 2>/dev/null && fail "unfinished draft was sent" || true
+sed -i.bak -e 's/TODO: link to.*/wiki\/catalog.md/' -e 's/TODO: one neutral.*/A test project./' -e 's/TODO/x/g' -e 's/^- \[ \]/- [x]/' "$f" && rm -f "$f.bak"
+bash scripts/send-upward "$f"
+ls "$TMP/sb/inbox/"*-register.md >/dev/null || fail "draft not in inbox"
+
+step "new-entry"
+for t in tool code source; do bash scripts/new-entry --type "$t" --title "Smoke $t entry" >/dev/null; done
+grep -q 'Target page:\*\* wiki/components.md' wiki/proposals/*smoke-code-entry.md || fail "code entry target"
+bash scripts/send-upward wiki/proposals/*smoke-tool-entry.md 2>/dev/null && fail "unfinished entry was sent" || true
+
+step "upgrade-project on a current project"
+cd "$KIT"
+out="$($PY scripts/upgrade-project "$TMP/p")"; grep -q 'Already up to date' <<<"$out" || fail "upgrade on current version: $out"
+
+OLD=e3761b7   # kit v0.3.0
+if git -C "$KIT" cat-file -e "$OLD^{commit}" 2>/dev/null; then
+  step "upgrade-project from v0.3.0 with owner edits"
+  git -C "$KIT" worktree add -q "$TMP/oldkit" "$OLD"
+  bash "$TMP/oldkit/scripts/new-project" --name legacy --dest "$TMP/legacy" >/dev/null
+  git -C "$KIT" worktree remove --force "$TMP/oldkit"
+  printf '\n## D-0001 | Keep me\n- Status: active\n' >> "$TMP/legacy/wiki/decisions.md"
+  mkdir -p "$TMP/legacy/src" && echo "app" > "$TMP/legacy/src/app.js"
+  $PY scripts/upgrade-project "$TMP/legacy" --apply >/dev/null
+  NEW="$(grep -o 'kit_version: "[^"]*"' config.yaml)"
+  grep -q "$NEW" "$TMP/legacy/config.yaml" || fail "legacy project not upgraded"
+  grep -q 'D-0001 | Keep me' "$TMP/legacy/wiki/decisions.md" || fail "owner decision lost"
+  [ -f "$TMP/legacy/wiki/decisions.md.kit-new" ] || fail "edited file not kept as .kit-new"
+  [ "$(cat "$TMP/legacy/src/app.js")" = "app" ] || fail "src/ touched"
+  [ -f "$TMP/legacy/scripts/sync-skills" ] || fail "new script not added"
+  out="$($PY scripts/upgrade-project "$TMP/legacy")"; grep -q 'Already up to date' <<<"$out" || fail "second upgrade not idempotent"
+else
+  echo "(kit history not available; skipping the v0.3.0 upgrade test)"
+fi
+
+echo; echo "ALL SMOKE TESTS PASSED"

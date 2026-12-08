@@ -138,14 +138,14 @@ trap cleanup EXIT
 # Folders are copied too, so empty ones survive. Symlinks are not followed or copied.
 copy_list() {   # $1 = find type (f, d or l)
   ( cd "$KIT_ROOT" && find . -mindepth 1 \
-      \( -path './.git' -o -path './.kit' -o -path './raw/private' \
+      \( -path './.git' -o -path './.kit' -o -path './.github' -o -path './tests' -o -path './raw/private' \
          -o -name node_modules -o -name __pycache__ \) -prune -o \
       -type "$1" \
       ! -name '.env' ! \( -name '.env.*' ! -name '.env.example' \) ! -name '*.env' ! -name '.envrc' \
       ! -name '*.pem' ! -name '*.key' ! -name '*.p12' ! -name '*.pfx' ! -name '*.kdbx' \
       ! -name 'id_rsa*' ! -name 'id_dsa*' ! -name 'id_ecdsa*' ! -name 'id_ed25519*' \
       ! -name 'credentials*.json' ! -name 'secrets*.json' ! -name '*.zip' \
-      ! -path './README.md' ! -path './scripts/new-project' -print0 )
+      ! -path './README.md' ! -path './CHANGELOG.md' ! -path './FAQ.md' ! -path './scripts/new-project' ! -path './scripts/upgrade-project' -print0 )
 }
 copy_list d | while IFS= read -r -d '' d; do mkdir -p "$DEST/$d"; done
 copy_list f | while IFS= read -r -d '' f; do
@@ -171,13 +171,13 @@ N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
   cat "$f.tmp.$$" > "$f" && rm -f "$f.tmp.$$"
 done
 chmod +x "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
-         "$DEST"/scripts/new-lesson "$DEST"/scripts/send-upward "$DEST"/scripts/link-second-brain \
-         "$DEST"/scripts/search "$DEST"/scripts/task "$DEST"/scripts/doctor "$DEST"/scripts/sync-skills \
+         "$DEST"/scripts/new-lesson "$DEST"/scripts/new-entry "$DEST"/scripts/send-upward "$DEST"/scripts/link-second-brain \
+         "$DEST"/scripts/search "$DEST"/scripts/task "$DEST"/scripts/doctor "$DEST"/scripts/sync-skills "$DEST"/scripts/py \
          "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
          "$DEST"/scripts/hooks/* 2>/dev/null || true
 
 # Make approved skills load in Claude Code (.claude/skills) and Codex/Gemini (.agents/skills).
-python3 "$DEST/scripts/sync-skills" --quiet >/dev/null || echo "new-project: skills not synced (run scripts/sync-skills)" >&2
+bash "$DEST/scripts/py" "$DEST/scripts/sync-skills" --quiet >/dev/null || echo "new-project: skills not synced (run scripts/sync-skills)" >&2
 
 # Link to the Second Brain and draft the registration. Nothing leaves the project.
 REG_FILE=""
@@ -197,6 +197,12 @@ if [ "$GIT_INIT" -eq 1 ]; then
 fi
 
 trap - EXIT
+# Remember where the kit lives, so projects can tell when a newer kit is available.
+SETTINGS="$(user_settings_file)"
+if mkdir -p "$(dirname "$SETTINGS")" 2>/dev/null; then
+  { [ -f "$SETTINGS" ] && grep -v '^kit_path=' "$SETTINGS" || true; } > "$SETTINGS.tmp.$$"
+  echo "kit_path=$(abs_dir "$KIT_ROOT")" >> "$SETTINGS.tmp.$$" && mv "$SETTINGS.tmp.$$" "$SETTINGS"
+fi
 cat <<MSG
 Created project "$NAME" ($TYPE) for $OWNER at:
   $DEST

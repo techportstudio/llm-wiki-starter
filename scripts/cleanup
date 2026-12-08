@@ -18,11 +18,11 @@ for a in "$@"; do case "$a" in
   -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "unknown option: $a" >&2; exit 1 ;;
 esac; done
-echo "== Log archive =="; python3 scripts/lint --archive-log $APPLY
-echo; echo "== Done tasks =="; python3 scripts/task archive $APPLY
-echo; echo "== Stale pages =="; python3 scripts/lint --stale-only
+echo "== Log archive =="; scripts/py scripts/lint --archive-log $APPLY
+echo; echo "== Done tasks =="; scripts/py scripts/task archive $APPLY
+echo; echo "== Stale pages =="; scripts/py scripts/lint --stale-only
 echo; echo "== Secrets =="; scripts/setup-security || true
-echo; echo "== Index =="; python3 scripts/build-index $APPLY
+echo; echo "== Index =="; scripts/py scripts/build-index $APPLY
 if [ -z "$APPLY" ]; then
   echo; echo "Report only. Re-run with --apply after owner review."
 else

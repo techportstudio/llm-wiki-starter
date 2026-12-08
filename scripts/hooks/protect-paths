@@ -26,7 +26,8 @@ root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 rel = os.path.relpath(os.path.abspath(path), os.path.abspath(root)).replace(os.sep, "/")
 
 # raw/README.md and raw/private/.gitkeep may be maintained by the owner, not agents.
-if any(rel == p.rstrip("/") or rel.startswith(p) for p in PROTECTED):
+env_file = rel == ".env" or (rel.startswith(".env.") and rel != ".env.example")
+if env_file or any(rel == p.rstrip("/") or rel.startswith(p) for p in PROTECTED if p != ".env"):
     if rel.startswith("raw/") and data.get("tool_name") == "Write" and not os.path.exists(path):
         # Adding a brand-new file to raw/ is allowed; changing an existing one is not.
         sys.exit(0)
