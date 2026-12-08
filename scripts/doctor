@@ -7,6 +7,7 @@ wiki lint and secret protection. Exit code 1 if any WARN.
 """
 import datetime as dt
 import filecmp
+import os
 import re
 import shutil
 import subprocess
@@ -37,6 +38,25 @@ def read(p):
         return p.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+
+
+def user_inbox():
+    """Inbox saved for all projects by scripts/link-second-brain (env var first)."""
+    v = os.environ.get("LLM_WIKI_CENTRAL_INBOX", "").strip()
+    if v:
+        return v
+    f = Path(os.environ.get("LLM_WIKI_SETTINGS") or Path.home() / ".llm-wiki" / "settings")
+    try:
+        found = re.findall(r"(?m)^central_inbox=(.*)$", f.read_text(encoding="utf-8"))
+    except OSError:
+        return ""
+    return found[-1].strip() if found else ""
+
+
+def project_inbox(cfg):
+    """central_inbox.path from config.yaml, else the saved personal setting."""
+    m = re.search(r'(?ms)^central_inbox:.*?^\s*path:\s*"([^"]*)"', cfg)
+    return (m.group(1).strip() if m else "") or user_inbox()
 
 
 def run(cmd):
@@ -87,15 +107,25 @@ def main():
 
     print("4. Second Brain link")
     m = re.search(r'(?ms)^central_inbox:.*?^\s*path:\s*"([^"]*)"', cfg)
-    inbox = m.group(1).strip() if m else ""
+    inbox = project_inbox(cfg)
+    if inbox and not (m and m.group(1).strip()):
+        info("using the inbox saved by scripts/link-second-brain (config.yaml has none)")
     if not inbox:
-        warn("central_inbox.path not set in config.yaml (send-upward and search --central need it)")
+        warn("not linked: run scripts/link-second-brain DIR (send-upward and search --central need it)")
     elif "://" in inbox:
         warn("central_inbox.path must be a local folder, not a URL")
     elif Path(inbox).is_dir():
         ok(f"inbox found: {inbox}")
     else:
         warn(f"inbox folder not found: {inbox}")
+    regs = [p for p in (WIKI / "proposals").glob("*.md")
+            if re.search(r"(?m)^- \*\*Kind:\*\* register\s*$", read(p))]
+    if not regs:
+        warn("project not registered with the Second Brain (scripts/register-project)")
+    elif any(re.search(r"(?m)^Sent upward: ", read(p)) for p in regs):
+        ok("registration sent upward")
+    else:
+        info("registration drafted, not sent yet (scripts/send-upward)")
 
     print("5. Memory")
     handoff = WIKI / "handoff.md"

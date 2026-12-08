@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Link your Second Brain once, for every project you create from now on.
+# Saves the inbox folder in a personal settings file outside every repo
+# (~/.llm-wiki/settings), so scripts/new-project links each new project to it and
+# writes its registration draft automatically. Run inside an existing project, it
+# also links that project if its config.yaml has no inbox yet.
+# Nothing is sent: proposals still go up only through scripts/send-upward.
+#
+# Usage: scripts/link-second-brain DIR     DIR = the Second Brain's inbox/ folder
+#        scripts/link-second-brain --show  print the saved folder
+set -euo pipefail
+exec </dev/null
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+. scripts/_upward.sh
+die() { echo "link-second-brain: $*" >&2; exit 1; }
+
+case "${1:-}" in
+  ""|-h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  --show)
+    v="$(user_inbox)"
+    if [ -n "$v" ]; then echo "$v"; else echo "(not linked yet)"; fi
+    exit 0 ;;
+  -*) die "unknown option: $1 (see --help)" ;;
+esac
+[ $# -eq 1 ] || die "give exactly one folder (see --help)"
+
+DIR="${1//\\//}"
+case "$DIR" in *://*) die "the inbox must be a local folder, not a URL" ;; esac
+[ -d "$DIR" ] || die "folder not found: $DIR"
+DIR="$(abs_dir "$DIR")"
+case "$DIR" in *'"'*|*$'\n'*) die "folder path must not contain quotes or new lines" ;; esac
+[ -f "$DIR/_TEMPLATE-register.md" ] ||
+  echo "link-second-brain: note: $DIR has no _TEMPLATE-register.md; is this the Second Brain's inbox/ folder?" >&2
+
+SETTINGS="$(user_settings_file)"
+mkdir -p "$(dirname "$SETTINGS")"
+{ [ -f "$SETTINGS" ] && grep -v '^central_inbox=' "$SETTINGS" || true; } > "$SETTINGS.tmp.$$"
+echo "central_inbox=$DIR" >> "$SETTINGS.tmp.$$"
+mv "$SETTINGS.tmp.$$" "$SETTINGS"
+echo "Saved: new projects will link to $DIR"
+echo "  (setting stored in $SETTINGS, outside every repo)"
+
+# Inside a project (not the kit) with no inbox yet: link it too.
+case "$(cfg_project name)" in ""|*"{{"*) exit 0 ;; esac
+if [ -z "$(cfg_inbox)" ]; then
+  set_cfg_inbox config.yaml "$DIR"
+  mark_status_inbox wiki/status.md "$DIR"
+  echo "Linked this project too (config.yaml central_inbox.path)."
+  echo "Next: scripts/register-project, if this project is not registered yet."
+fi

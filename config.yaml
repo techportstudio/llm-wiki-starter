@@ -5,7 +5,7 @@ project:
   type: "{{PROJECT_TYPE}}"
   owner: "{{OWNER_NAME}}"
   created: "{{CREATED_DATE}}"
-  kit_version: "0.3.0"
+  kit_version: "0.4.0"
 
 paths:
   rulebook: AGENTS.md
@@ -44,6 +44,7 @@ providers: {}
 
 central_inbox:
   # Local folder path of the Second Brain inbox, used by scripts/send-upward.
+  # Filled automatically by scripts/new-project from scripts/link-second-brain.
   # Use forward slashes, e.g. "C:/Users/you/Desktop/second-brain/inbox". Upward only.
   path: ""          # PENDING: owner to set
   auto_sync_down: false   # must stay false
