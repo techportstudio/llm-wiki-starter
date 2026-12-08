@@ -58,6 +58,11 @@ sed -i.bak -e 's/TODO: link to.*/wiki\/catalog.md/' -e 's/TODO: one neutral.*/A 
 bash scripts/send-upward "$f"
 ls "$TMP/sb/inbox/"*-register.md >/dev/null || fail "draft not in inbox"
 
+step "new-entry"
+for t in tool code source; do bash scripts/new-entry --type "$t" --title "Smoke $t entry" >/dev/null; done
+grep -q 'Target page:\*\* wiki/components.md' wiki/proposals/*smoke-code-entry.md || fail "code entry target"
+bash scripts/send-upward wiki/proposals/*smoke-tool-entry.md 2>/dev/null && fail "unfinished entry was sent" || true
+
 step "upgrade-project on a current project"
 cd "$KIT"
 out="$($PY scripts/upgrade-project "$TMP/p")"; grep -q 'Already up to date' <<<"$out" || fail "upgrade on current version: $out"

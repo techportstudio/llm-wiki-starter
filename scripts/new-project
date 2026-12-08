@@ -171,7 +171,7 @@ N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
   cat "$f.tmp.$$" > "$f" && rm -f "$f.tmp.$$"
 done
 chmod +x "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
-         "$DEST"/scripts/new-lesson "$DEST"/scripts/send-upward "$DEST"/scripts/link-second-brain \
+         "$DEST"/scripts/new-lesson "$DEST"/scripts/new-entry "$DEST"/scripts/send-upward "$DEST"/scripts/link-second-brain \
          "$DEST"/scripts/search "$DEST"/scripts/task "$DEST"/scripts/doctor "$DEST"/scripts/sync-skills "$DEST"/scripts/py \
          "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
          "$DEST"/scripts/hooks/* 2>/dev/null || true

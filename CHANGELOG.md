@@ -11,7 +11,9 @@ README (`scripts/upgrade-project`).
 - **Windows:** hooks and scripts run through `scripts/py`, which finds `python3`, `python`
   or `py -3`. Before this, session memory could fail on Windows without any error.
 - **Tests:** `tests/smoke.sh`, run by GitHub on Linux, macOS and Windows for every pull request.
-- Fixes: the example settings no longer remove the session hooks; decisions found in sources
+- **More kinds upward:** `scripts/new-entry --type tool|code|source` drafts entries for the
+  Second Brain's tools, components and references pages (needs the matching Second Brain update).
+- Fixes: line endings on Windows (found by the new Windows test run); the example settings no longer remove the session hooks; decisions found in sources
   stay out of `wiki/decisions.md`; `.env.example` is no longer blocked; README brought up to date.
 
 ## 0.4.4 (2026-12-08)

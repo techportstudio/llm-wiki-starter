@@ -31,7 +31,7 @@ routine, so the AI behaves like a teammate who keeps notes:
 | Keys or private files leak | Git-ignored secrets, a pre-commit scan (install once with `scripts/setup-security --install-pre-commit`), a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
 | The AI deletes, deploys, spends, commits or pushes without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
 | Unknown or unreviewed skills run in your tools | Only your own and reviewed skills are loaded, in Claude Code, Codex and Gemini | `skills/`, `scripts/sync-skills` |
-| Lessons stay stuck in one project | Reviewed drafts sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |
+| Lessons stay stuck in one project | Reviewed drafts (lessons, tools, reusable code, sources) sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |
 | Every project starts differently | One command creates the same setup every time | `scripts/new-project` |
 
 ### Folder architecture
@@ -98,7 +98,7 @@ flowchart TD
 | 3. Record | AI | Tasks, decisions, lessons and reusable components are written down. If the handoff goes stale, Claude Code reminds the AI to update it (at most every 30 minutes). | `wiki/tasks.md`, `wiki/decisions.md`, `wiki/lessons.md`, `wiki/catalog.md` |
 | 4. Finish | AI, then owner | The handoff is rewritten and a log entry is added. The AI shows what changed and commits or pushes only after the owner says yes. If a session ends without a handoff, the next one completes it first. | `wiki/handoff.md`, `wiki/log.md` |
 | 5. Project registration | Automatic (once) | `new-project` sets the Second Brain inbox path, marks it in `status.md`, and writes the registration draft. | `config.yaml`, `wiki/status.md`, `wiki/proposals/` |
-| 6. Lesson draft | AI and owner | A lesson useful to other projects becomes a draft. The owner fills the TODOs; only the owner ticks the privacy checklist. | `wiki/proposals/` |
+| 6. Lesson draft | AI and owner | A lesson, tool, reusable component or source useful to other projects becomes a draft (`new-lesson`, `new-entry`). The owner fills the TODOs; only the owner ticks the privacy checklist. | `wiki/proposals/` |
 | 7. Send | Owner | `send-upward` refuses drafts with TODOs, unticked boxes or key-like text. A clean draft is copied to the Second Brain inbox and marked "Sent upward". | `wiki/proposals/` → `second-brain/inbox/` |
 
 Steps 1 to 4 stay inside the project. Steps 5 to 7 are the only route out, and nothing
@@ -141,6 +141,7 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `link-second-brain` | Saves your Second Brain inbox once, for every new project | `~/.llm-wiki/settings` (outside repos) |
 | `register-project` | Starts a proposal to add this project to the Second Brain registry | `wiki/proposals/` |
 | `new-lesson` | Starts an upward lesson proposal for the Second Brain | `wiki/proposals/` |
+| `new-entry` | Starts an upward entry for a tool, reusable code or a source | `wiki/proposals/` |
 | `send-upward` | Checks a finished proposal and copies it to the Second Brain inbox | Only the inbox folder |
 | `lint` | Wiki health report | Only `--archive-log --apply` |
 | `build-index` | Rebuilds page lists in `wiki/index.md` | Only with `--apply` |
@@ -194,6 +195,9 @@ can catch keys but not client names. You (or your agent, when you ask) fill in t
 you tick the privacy checklist, then one command sends it:
 ```bash
 scripts/new-lesson --title "Chunk size 512 beat 1024 for code search" --target lessons
+scripts/new-entry --type tool   --title "UI UX Pro Max for web projects"     # -> wiki/tools.md
+scripts/new-entry --type code   --title "Contact form with spam protection"  # -> wiki/components.md
+scripts/new-entry --type source --title "Next.js caching guide"              # -> wiki/references.md
 scripts/send-upward wiki/proposals/<file>.md
 ```
 `send-upward` refuses files that still have TODOs, unticked boxes or key-like text.
