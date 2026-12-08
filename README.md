@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.4.1)
+# LLM Wiki Starter Kit (v0.4.2)
 
 ## Why use this kit
 
@@ -25,7 +25,7 @@ routine, so the AI behaves like a teammate who keeps notes:
 | Switching AI tools or computers loses context | One rulebook every tool reads, plus plain-text memory in Git | `AGENTS.md` (Claude, Codex, Gemini) |
 | AI answers can't be traced back to a source | Sources numbered and summarized; claims link to them | `raw/`, `wiki/sources.md`, `wiki/sources/` |
 | Knowledge piles up as loose notes | A wiki the AI maintains, with an index and topic pages | `wiki/index.md`, `wiki/topics/` |
-| Decisions and lessons are forgotten | Dedicated pages, written while you work | `wiki/decisions.md`, `wiki/lessons.md` |
+| Decisions and lessons are forgotten | Dedicated pages, written while you work. The AI asks before recording a decision and notes its scope, so a one-off remark never becomes a project-wide rule | `wiki/decisions.md`, `wiki/lessons.md` |
 | Keys or private files leak | Git-ignored secrets, a pre-commit scan, a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
 | The AI deletes, deploys or spends without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
 | Lessons stay stuck in one project | Reviewed drafts sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |
@@ -59,6 +59,8 @@ project-name/
 │   ├── topics/            Synthesized topic pages                             [2]
 │   └── proposals/         Drafts for the Second Brain                         [5] [6] [7]
 ├── rules/, skills/        Protected: changed only through a proposal
+├── .claude/skills/        Copies of approved skills for Claude Code (scripts/sync-skills)
+├── .agents/skills/        Copies of approved skills for Codex and Gemini CLI
 ├── prompts/               Templates for ingest, query, lint, handoff
 └── scripts/               doctor, search, task, send-upward, ...              [1] [5] [6] [7]
 
@@ -134,6 +136,7 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `build-index` | Rebuilds page lists in `wiki/index.md` | Only with `--apply` |
 | `cleanup` | Monthly: archives old log entries and done tasks, stale flags, secrets check, index | Only with `--apply` |
 | `digest` | Recent log, open proposals, pending decisions | No |
+| `sync-skills` | Makes approved skills load in Claude Code, Codex and Gemini | `.claude/skills/`, `.agents/skills/` |
 | `task` | Add, finish, list and archive work items in `wiki/tasks.md` | `wiki/tasks.md` |
 | `search` | Ranked search of the wiki; `--central` adds the Second Brain (read-only) | No |
 | `doctor` | One health check: setup, hooks, Second Brain link, lint, secrets | No |
@@ -184,6 +187,23 @@ scripts/send-upward wiki/proposals/<file>.md
 ```
 `send-upward` refuses files that still have TODOs, unticked boxes or key-like text.
 The Second Brain owner then reviews the file in its inbox. Nothing ever syncs down.
+
+## Skills in every AI tool
+Put skills in `skills/own/<name>/SKILL.md` (your own) or `skills/github/<name>/SKILL.md`
+(downloaded; add a row to `skills/github/README.md` and fill in "Reviewed by" once you've read
+it). `scripts/sync-skills` copies every approved skill to the folders each tool loads from:
+
+| Tool | Loads skills from |
+|---|---|
+| Claude Code | `.claude/skills/` |
+| Codex CLI | `.agents/skills/` |
+| Gemini CLI | `.agents/skills/` (alias of `.gemini/skills/`) |
+
+It runs when a project is created and at every Claude Code session start, and `scripts/doctor`
+warns when the copies are out of date. Run it yourself after adding a skill if you start
+in Codex or Gemini. The copies are committed, so a clone on another computer has them already.
+Unreviewed downloaded skills are never copied, and folders in those locations that the kit
+did not create are left alone.
 
 ## Policy versus enforced
 See `rules/controls.md`. Out of the box every protection is written policy except

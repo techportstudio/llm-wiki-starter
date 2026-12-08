@@ -16,6 +16,8 @@ Claude Code loads items 2-3 automatically at session start (`scripts/hooks/sessi
 - `raw/`: immutable source originals. Read them, never edit, move or delete them.
 - `wiki/`: LLM-maintained synthesis. `wiki/sources.md` is the source index.
 - `rules/`, `skills/`: PROTECTED. Change only through `wiki/proposals/` plus owner approval.
+- Approved skills are copied to `.claude/skills/` and `.agents/skills/` so Claude Code, Codex
+  and Gemini load them. Never edit the copies; after `skills/` changes, run `scripts/sync-skills`.
 - `prompts/` templates, `src/` code, `output/` deliverables awaiting owner review.
 - `config.yaml` settings; secrets live only in `.env` (git-ignored).
 
@@ -71,6 +73,13 @@ flags, files touched. Append a `handoff` entry to `wiki/log.md` at session end.
 Claude Code is reminded by a hook when files changed since the last handoff.
 Track work items in `wiki/tasks.md` with `scripts/task add|done|list`.
 `scripts/doctor` checks the whole setup.
+
+## Decisions (ask first)
+A one-off instruction ("not white here") is not a decision. Before writing to
+`wiki/decisions.md`, ask the owner in one line: record it, and for which scope (whole project
+or one area)? Write only on a yes, with Scope and Status. When a decision changes, add a new
+entry and mark the old one `superseded by D-000X`; never delete. Follow only `active` entries,
+within their scope; the owner's latest instruction wins over any entry.
 
 ## Catalog
 Record reusable components, functions and scripts in `wiki/catalog.md` with path and dependencies.

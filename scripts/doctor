@@ -105,6 +105,14 @@ def main():
         warn("last session ended without updating wiki/handoff.md (the next session will be told)")
     info("other tools (Codex, Gemini, local models) follow the reading order in AGENTS.md")
 
+    code, out = run([sys.executable, "scripts/sync-skills", "--check", "--quiet"])
+    if code != 0:
+        warn("scripts/sync-skills did not run")
+    elif out.strip():
+        warn("skills out of sync with skills/: run scripts/sync-skills")
+    else:
+        ok("approved skills loaded for Claude Code (.claude/skills) and Codex/Gemini (.agents/skills)")
+
     print("4. Second Brain link")
     m = re.search(r'(?ms)^central_inbox:.*?^\s*path:\s*"([^"]*)"', cfg)
     inbox = project_inbox(cfg)

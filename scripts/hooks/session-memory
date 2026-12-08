@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -128,6 +129,19 @@ def second_brain():
     return out
 
 
+def sync_skills():
+    """Copy approved skills into .claude/skills and .agents/skills; return what changed."""
+    script = ROOT / "scripts" / "sync-skills"
+    if not script.exists():
+        return []
+    try:
+        r = subprocess.run([sys.executable, str(script), "--quiet"], cwd=ROOT, capture_output=True,
+                           text=True, timeout=10, stdin=subprocess.DEVNULL)
+        return [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+
+
 def maintenance():
     """Reminders: monthly cleanup due, archive summaries still pending."""
     out = []
@@ -179,6 +193,9 @@ def start(data):
     pending = len(re.findall(r"\| PENDING \|", read(WIKI / "status.md")))
     if pending:
         out += ["", f"Owner decisions pending in wiki/status.md: {pending}"]
+    synced = sync_skills()
+    if synced:
+        out += ["", "## Skills synced from skills/ (scripts/sync-skills)"] + [f"- {l}" for l in synced]
     mt = maintenance()
     if mt:
         out += ["", "## Maintenance"] + mt
