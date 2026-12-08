@@ -176,6 +176,12 @@ def maintenance():
             since = f"last run {last}" if runs else f"never run; project created {last}"
             out.append(f"- Monthly cleanup due ({since}). Offer to run `scripts/cleanup`, show the "
                        "report, and run `scripts/cleanup --apply` only after the owner agrees.")
+    git_dir, hook = ROOT / ".git", ROOT / ".git" / "hooks" / "pre-commit"
+    kit_hook = ROOT / "scripts" / "hooks" / "pre-commit"
+    if git_dir.is_dir() and kit_hook.exists() and (not hook.exists() or read(hook) != read(kit_hook)):
+        out.append("- Secret check not installed: commits are not scanned for .env files or keys (rule S2). "
+                   "Offer to run `scripts/setup-security --install-pre-commit`; run it only after the "
+                   "owner agrees.")
     kitnew = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.kit-new")
                     if ".git" not in p.parts and ".kit-backup" not in p.parts)[:10]
     if kitnew:

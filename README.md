@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.4.5)
+# LLM Wiki Starter Kit (v0.4.6)
 
 Questions? See the [FAQ](FAQ.md). Every folder and file explained: [STRUCTURE.md](STRUCTURE.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -28,7 +28,7 @@ routine, so the AI behaves like a teammate who keeps notes:
 | AI answers can't be traced back to a source | Sources numbered and summarized; claims link to them | `raw/`, `wiki/sources.md`, `wiki/sources/` |
 | Knowledge piles up as loose notes | A wiki the AI maintains, with an index and topic pages | `wiki/index.md`, `wiki/topics/` |
 | Decisions and lessons are forgotten | Dedicated pages, written while you work. The AI shows a detailed draft (decision, scope, what it applies to and what it doesn't, your words) and records it only after you confirm, so a one-off remark never becomes a project-wide rule | `wiki/decisions.md`, `wiki/lessons.md` |
-| Keys or private files leak | Git-ignored secrets, a pre-commit scan (install once with `scripts/setup-security --install-pre-commit`), a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
+| Keys or private files leak | Git-ignored secrets, a pre-commit scan (installed automatically with `new-project --git`, with a reminder if it's missing), a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
 | The AI deletes, deploys, spends, commits or pushes without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
 | Unknown or unreviewed skills run in your tools | Only your own and reviewed skills are loaded, in Claude Code, Codex and Gemini | `skills/`, `scripts/sync-skills` |
 | Lessons stay stuck in one project | Reviewed drafts (lessons, tools, reusable code, sources) sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |

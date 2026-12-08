@@ -7,7 +7,7 @@ Update this table only with evidence (command run and result).
 | Control | Rule | Kit provides | Status | Installed / checked | Evidence |
 |---|---|---|---|---|---|
 | `.env` and key files git-ignored | S1, S2 | `.gitignore` | Policy until tested | | `scripts/setup-security` checks it |
-| Pre-commit secret and `.env` check | S2 | `scripts/hooks/pre-commit` | Not installed | | `scripts/setup-security --install-pre-commit` |
+| Pre-commit secret and `.env` check | S2 | `scripts/hooks/pre-commit` | Installed automatically by `new-project --git`; otherwise not installed | | Session start reminds when missing; `scripts/setup-security --install-pre-commit` |
 | Secret pattern scan of wiki/raw/src | S2 | `scripts/setup-security` | Manual, on demand | | Pattern list is basic, not a full scanner |
 | Session memory hooks (load context, handoff reminder) | Continuity, not security | `.claude/settings.json` + `scripts/hooks/session-memory` | Shipped on | | `scripts/doctor` checks the config; test once in a new session |
 | Agent hook blocking edits to rules/, skills/, raw/ | Protected files | `examples/claude-settings.example.json` + `scripts/hooks/protect-paths` | Not installed | | Replace `.claude/settings.json` with it (it keeps the session hooks), then test |

@@ -22,6 +22,7 @@ grep -q 'kit_version' config.yaml || fail "config.yaml missing kit_version"
 grep -rq '{{PROJECT_NAME}}' AGENTS.md config.yaml && fail "placeholders not filled"
 ls wiki/proposals/*-register.md >/dev/null || fail "registration draft missing"
 [ -f .claude/skills/ingest-source/SKILL.md ] || fail "Claude skill not synced"
+cmp -s .git/hooks/pre-commit scripts/hooks/pre-commit || fail "pre-commit check not installed by --git"
 [ -f .agents/skills/ingest-source/SKILL.md ] || fail "Codex/Gemini skill not synced"
 [ ! -e scripts/new-project ] && [ ! -e scripts/upgrade-project ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] && [ ! -e STRUCTURE.md ] || fail "kit-only files copied"
 
@@ -45,6 +46,9 @@ grep -q 'Monthly cleanup' wiki/log.md || fail "cleanup not logged"
 step "session-memory hooks"
 export CLAUDE_PROJECT_DIR="$(native "$TMP/p")"
 out="$(echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory start)"; grep -q '# Project memory: smoke' <<<"$out" || fail "start hook"
+mv .git/hooks/pre-commit "$TMP/pc.bak"
+out="$(echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory start)"; grep -q 'Secret check not installed' <<<"$out" || fail "no reminder for missing secret check"
+mv "$TMP/pc.bak" .git/hooks/pre-commit
 echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory stop >/dev/null
 echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory end >/dev/null
 
