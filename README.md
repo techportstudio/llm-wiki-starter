@@ -8,7 +8,7 @@ The kit helps your AI work on a project the way a long-term teammate would.
 * **You can switch models.** Claude, Gemini or another AI reads the same `AGENTS.md` and wiki, and `handoff.md` says what is left to do.
 * **Facts stay traceable.** Each claim links back to its source in `raw/`, so you can check where it came from.
 * **Projects stay separate.** One client's style or code doesn't leak into another project.
-* **It's safer.** Keys stay in `.env`, and the AI must ask before deleting, deploying or spending money.
+* **It's safer.** Keys stay in `.env`, and the AI must ask before deleting, deploying, spending money, committing, pushing or recording a decision.
 * **Every project starts the same way.** One command gives you the same clean setup each time.
 
 ## How the LLM Wiki Starter Kit helps your project
@@ -26,8 +26,9 @@ routine, so the AI behaves like a teammate who keeps notes:
 | AI answers can't be traced back to a source | Sources numbered and summarized; claims link to them | `raw/`, `wiki/sources.md`, `wiki/sources/` |
 | Knowledge piles up as loose notes | A wiki the AI maintains, with an index and topic pages | `wiki/index.md`, `wiki/topics/` |
 | Decisions and lessons are forgotten | Dedicated pages, written while you work. The AI shows a detailed draft (decision, scope, what it applies to and what it doesn't, your words) and records it only after you confirm, so a one-off remark never becomes a project-wide rule | `wiki/decisions.md`, `wiki/lessons.md` |
-| Keys or private files leak | Git-ignored secrets, a pre-commit scan, a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
+| Keys or private files leak | Git-ignored secrets, a pre-commit scan (install once with `scripts/setup-security --install-pre-commit`), a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
 | The AI deletes, deploys, spends, commits or pushes without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
+| Unknown or unreviewed skills run in your tools | Only your own and reviewed skills are loaded, in Claude Code, Codex and Gemini | `skills/`, `scripts/sync-skills` |
 | Lessons stay stuck in one project | Reviewed drafts sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |
 | Every project starts differently | One command creates the same setup every time | `scripts/new-project` |
 
@@ -57,6 +58,7 @@ project-name/
 │   ├── sources.md         Source index (SRC-0001, ...)                        [2]
 │   ├── sources/           One summary per source                              [2]
 │   ├── topics/            Synthesized topic pages                             [2]
+│   ├── archive/           Old log entries and done tasks, with summaries
 │   └── proposals/         Drafts for the Second Brain                         [5] [6] [7]
 ├── rules/, skills/        Protected: changed only through a proposal
 ├── .claude/skills/        Copies of approved skills for Claude Code (scripts/sync-skills)
@@ -75,7 +77,7 @@ flowchart TD
     S1["1. Session starts<br/>handoff, tasks, log loaded"] --> S2["2. Work<br/>code to src/, sources to raw/ and wiki/"]
     S2 --> S3["3. Record<br/>tasks, decisions, lessons, catalog"]
     S3 --> S4["4. Finish<br/>handoff rewritten, log entry"]
-    S4 --> C["Owner commits and pushes"]
+    S4 --> C["AI asks, owner approves<br/>commit and push"]
     C -. next day .-> S1
   end
   subgraph U["Up to the Second Brain"]
@@ -139,27 +141,27 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `sync-skills` | Makes approved skills load in Claude Code, Codex and Gemini | `.claude/skills/`, `.agents/skills/` |
 | `task` | Add, finish, list and archive work items in `wiki/tasks.md` | `wiki/tasks.md` |
 | `search` | Ranked search of the wiki; `--central` adds the Second Brain (read-only) | No |
-| `doctor` | One health check: setup, hooks, Second Brain link, lint, secrets | No |
-| `hooks/session-memory` | Claude Code hooks: load memory at start, keep the handoff current | Only `.claude/state/` |
+| `doctor` | One health check: setup, hooks, skills, Second Brain link, cleanup, lint, secrets | No |
+| `hooks/session-memory` | Claude Code hooks: load memory and reminders at start, sync skills, keep the handoff current | `.claude/state/`, skill copies |
 
 ## Session memory (automatic in Claude Code)
 Every project ships `.claude/settings.json` with three hooks:
-- **Start:** the agent gets the last handoff, open tasks, pending decisions and recent log
-  before you type anything.
+- **Start:** before you type anything, the agent gets the last handoff, open tasks, pending
+  decisions and recent log, plus reminders: unsent Second Brain drafts, a monthly cleanup
+  that is due, archive summaries still pending. Approved skills are re-synced at the same time.
 - **While working:** when files changed since `wiki/handoff.md` was last updated, the agent
   is asked once to update it (at most every 30 minutes; `session.handoff_reminder_minutes`
   in `config.yaml`, 0 turns it off).
 - **End:** if the session closes with an out-of-date handoff, the next session is told
   which files changed and updates it first.
-
 - **Monthly upkeep:** when `scripts/cleanup` hasn't run for 30 days, the session starts with a
-  reminder. `--apply` moves log entries and done tasks older than 30 days to `wiki/archive/`
-  (nothing is deleted), and the agent then writes a short summary at the top of each archive
-  file. Task IDs keep counting across archives.
+  reminder. `--apply` (after your OK) moves log entries and done tasks older than 30 days to
+  `wiki/archive/` (nothing is deleted), and the agent then writes a short summary at the top
+  of each archive file. Task IDs keep counting across archives.
 
 The handoff is plain Markdown, so Codex, Gemini or a local model can continue from it;
 `AGENTS.md` tells every tool to read it first. Hooks write only to `.claude/state/`
-(git-ignored); the agent writes the wiki.
+(git-ignored) and, through `sync-skills`, to the skill copies; the agent writes the wiki.
 
 ## Linking projects to your Second Brain (automatic)
 Link once, on each computer:
@@ -206,8 +208,16 @@ Unreviewed downloaded skills are never copied, and folders in those locations th
 did not create are left alone.
 
 ## Policy versus enforced
-See `rules/controls.md`. Out of the box every protection is written policy except
-`.gitignore`, which `setup-security` can test once the project is a Git repo.
-The pre-commit hook and the Claude Code path hook ship but are not installed. The session
-memory hooks are on by default; they load and remind, they do not protect anything.
-The `lnk` approval hooks named in the original spec are not included.
+See `rules/controls.md`. Most protections are written policy: rules in `AGENTS.md` and
+`rules/` that the AI follows, such as asking before deleting, committing, pushing or recording
+a decision. They are not technical blocks, though your AI tool's permission settings can
+enforce them. Enforced by scripts out of the box:
+- `send-upward` refuses drafts with TODOs, unticked privacy boxes or key-like text.
+- `sync-skills` never loads an unreviewed downloaded skill.
+- `.gitignore` keeps `.env`, keys and `raw/private/` out of Git (`setup-security` tests it).
+
+Shipped but not installed until you choose: the pre-commit secret check
+(`scripts/setup-security --install-pre-commit`) and the Claude Code path-protection hook
+(`examples/claude-settings.example.json`). The session memory hooks are on by default; they
+load and remind, they do not protect anything. The `lnk` approval hooks named in the original
+spec are not included.
