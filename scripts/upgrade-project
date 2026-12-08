@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Bring an existing project up to this kit's version, without touching your own work.
+
+Usage (run from the kit folder):
+  scripts/upgrade-project PROJECT_DIR            preview: list what would change (default)
+  scripts/upgrade-project PROJECT_DIR --apply    do it (after the owner agrees)
+
+How each kit file is handled (placeholders filled with the project's own name, type, owner):
+  - missing in the project            -> added
+  - same as the kit version it came from (you never edited it) -> replaced with the new one
+  - edited by you                     -> kept; the new kit version is written next to it as
+                                         <file>.kit-new for you or your agent to merge
+  - already up to date                -> left alone
+Never touched: src/, raw/, output/, your wiki content you edited, .env files, .git.
+Every replaced file is first copied to .kit-backup/<date>/. Afterwards config.yaml gets the
+new kit_version, skills are re-synced, and wiki/log.md records the upgrade.
+The kit's Git history is used to find the version the project started from; with no
+history, any file that differs is treated as edited (written as .kit-new, never replaced).
+"""
+import datetime as dt
+import filecmp
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+KIT = Path(__file__).resolve().parent.parent
+TODAY = dt.date.today().isoformat()
+SKIP_DIRS = {".git", ".kit", "node_modules", "__pycache__", "src", "output"}
+SKIP_FILES = {"README.md", "scripts/new-project", "scripts/upgrade-project"}
+SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|dsa|ecdsa|ed25519).*|"
+                    r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
+
+
+def die(msg):
+    sys.exit(f"upgrade-project: {msg}")
+
+
+def version_of(cfg_text):
+    m = re.search(r'kit_version:\s*"([^"]+)"', cfg_text or "")
+    return m.group(1) if m else None
+
+
+def vtuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or "0"))
+
+
+def git(*args):
+    r = subprocess.run(["git", "-C", str(KIT), *args], capture_output=True, stdin=subprocess.DEVNULL)
+    return r.stdout if r.returncode == 0 else None
+
+
+def base_commit(old):
+    """Newest kit commit (first-parent history) whose config.yaml has kit_version == old."""
+    out = git("rev-list", "--first-parent", "HEAD")
+    if not out:
+        return None
+    for c in out.decode().split():
+        cfg = git("show", f"{c}:config.yaml")
+        if cfg is not None and version_of(cfg.decode("utf-8", "replace")) == old:
+            return c
+    return None
+
+
+def kit_files():
+    """Kit paths (relative, posix) that a project gets, mapped to their source path in the kit."""
+    files = {}
+    for dirpath, dirs, names in os.walk(KIT):
+        rel_dir = Path(dirpath).relative_to(KIT).as_posix()
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not (rel_dir == "raw" and d == "private")]
+        for n in names:
+            rel = (Path(rel_dir) / n).as_posix() if rel_dir != "." else n
+            p = Path(dirpath) / n
+            if rel in SKIP_FILES or p.is_symlink() or (SECRET.search(rel) and rel != ".env.example"):
+                continue
+            files[rel] = p
+    files["README.md"] = KIT / ".kit" / "README.project.md"
+    return files
+
+
+def fill(data, values, rel):
+    if rel.startswith("scripts/") or b"{{" not in data:
+        return data
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+    for k, v in values.items():
+        text = text.replace("{{" + k + "}}", v)
+    return text.encode("utf-8")
+
+
+def project_values(cfg):
+    def get(key):
+        m = re.search(rf'(?m)^\s*{key}:\s*"([^"]*)"', cfg)
+        return m.group(1) if m else ""
+    return {"PROJECT_NAME": get("name"), "PROJECT_TYPE": get("type"),
+            "OWNER_NAME": get("owner"), "CREATED_DATE": get("created")}
+
+
+def old_source(commit, rel):
+    if not commit:
+        return None
+    src = ".kit/README.project.md" if rel == "README.md" else rel
+    return git("show", f"{commit}:{src}")
+
+
+def save_kit_path():
+    f = Path(os.environ.get("LLM_WIKI_SETTINGS") or Path.home() / ".llm-wiki" / "settings")
+    try:
+        lines = [l for l in f.read_text(encoding="utf-8").splitlines() if not l.startswith("kit_path=")] if f.exists() else []
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("\n".join(lines + [f"kit_path={KIT.as_posix()}"]) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def main(args):
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    apply = "--apply" in args
+    dest = Path([a for a in args if not a.startswith("--")][0]).resolve()
+    if not (KIT / ".kit" / "README.project.md").exists():
+        die("run this from the llm-wiki-starter kit, not from a project")
+    if dest == KIT or KIT in dest.parents:
+        die("give a project folder outside the kit")
+    cfg_path = dest / "config.yaml"
+    if not cfg_path.exists() or not (dest / "AGENTS.md").exists():
+        die(f"not a project made with this kit: {dest}")
+    cfg = cfg_path.read_text(encoding="utf-8")
+    old, new = version_of(cfg), version_of((KIT / "config.yaml").read_text(encoding="utf-8"))
+    if re.search(r"{{[A-Z_]+}}", cfg) or not old:
+        die("the project's config.yaml has no filled kit_version")
+    if vtuple(old) > vtuple(new):
+        die(f"project is on {old}, newer than this kit ({new}); update the kit first (git pull)")
+    values = project_values(cfg)
+    commit = base_commit(old)
+    dirty = subprocess.run(["git", "-C", str(dest), "status", "--porcelain"], capture_output=True,
+                           text=True, stdin=subprocess.DEVNULL)
+    print(f"Upgrade {dest.name}: kit {old} -> {new}{'' if apply else '  (preview; add --apply to do it)'}")
+    if not commit:
+        print("  note: kit history for the old version not found; edited-looking files become .kit-new")
+    if dirty.returncode == 0 and dirty.stdout.strip():
+        print("  note: the project has uncommitted changes; commit them first so the upgrade is easy to review")
+
+    plan = {"add": [], "replace": [], "kit-new": [], "same": []}
+    for rel, src in sorted(kit_files().items()):
+        if rel == "config.yaml":
+            continue   # handled separately: only kit_version changes
+        target = dest / rel
+        new_data = fill(src.read_bytes(), values, rel)
+        if not target.exists():
+            plan["add"].append((rel, new_data))
+            continue
+        cur = target.read_bytes()
+        if cur == new_data:
+            plan["same"].append((rel, None))
+            continue
+        base = old_source(commit, rel)
+        base = fill(base, values, rel) if base is not None else None
+        if base is not None and base == new_data:
+            plan["same"].append((rel, None))   # the kit did not change it; your edits stay
+        elif base is not None and base == cur:
+            plan["replace"].append((rel, new_data))
+        else:
+            plan["kit-new"].append((rel, new_data))
+
+    for kind, label in (("add", "add"), ("replace", "update (unedited)"), ("kit-new", "edited by you: new version as .kit-new")):
+        for rel, _ in plan[kind]:
+            print(f"  {label:<40} {rel}")
+    print(f"  unchanged: {len(plan['same'])} file(s)")
+    if not (plan["add"] or plan["replace"] or plan["kit-new"]) and old == new:
+        print("Already up to date.")
+        return 0
+    if not apply:
+        print("Nothing changed. Re-run with --apply after the owner agrees.")
+        return 0
+
+    backup = dest / ".kit-backup" / TODAY
+    for kind in ("add", "replace", "kit-new"):
+        for rel, data in plan[kind]:
+            target = dest / rel
+            if kind == "replace":
+                (backup / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target, backup / rel)
+            if kind == "kit-new":
+                target = dest / (rel + ".kit-new")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            if rel.startswith("scripts/"):
+                target.chmod(target.stat().st_mode | 0o111)
+    cfg_path.write_text(re.sub(r'(kit_version:\s*)"[^"]+"', rf'\g<1>"{new}"', cfg, count=1), encoding="utf-8")
+    gi = dest / ".gitignore"
+    if gi.exists() and ".kit-backup/" not in gi.read_text(encoding="utf-8"):
+        with gi.open("a", encoding="utf-8") as fh:
+            fh.write("\n# Backups made by the kit's upgrade-project\n.kit-backup/\n")
+    py = [sys.executable]
+    subprocess.run(py + [str(dest / "scripts" / "sync-skills"), "--quiet"], cwd=dest, stdin=subprocess.DEVNULL)
+    merge = [rel for rel, _ in plan["kit-new"]]
+    with (dest / "wiki" / "log.md").open("a", encoding="utf-8") as fh:
+        fh.write(f"\n## [{TODAY}] setup | Upgraded kit {old} -> {new}\n"
+                 f"- Added {len(plan['add'])}, updated {len(plan['replace'])} unedited file(s); "
+                 f"backups in .kit-backup/{TODAY}/.\n")
+        if merge:
+            fh.write("- To merge (owner-edited files; new kit version saved as .kit-new): "
+                     + ", ".join(merge) + "\n")
+    save_kit_path()
+    print(f"Done: project is on kit {new}.")
+    if merge:
+        print("Next: merge each .kit-new file into the original (protected files through a proposal),"
+              " then delete the .kit-new file.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

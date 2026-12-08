@@ -145,7 +145,7 @@ copy_list() {   # $1 = find type (f, d or l)
       ! -name '*.pem' ! -name '*.key' ! -name '*.p12' ! -name '*.pfx' ! -name '*.kdbx' \
       ! -name 'id_rsa*' ! -name 'id_dsa*' ! -name 'id_ecdsa*' ! -name 'id_ed25519*' \
       ! -name 'credentials*.json' ! -name 'secrets*.json' ! -name '*.zip' \
-      ! -path './README.md' ! -path './scripts/new-project' -print0 )
+      ! -path './README.md' ! -path './scripts/new-project' ! -path './scripts/upgrade-project' -print0 )
 }
 copy_list d | while IFS= read -r -d '' d; do mkdir -p "$DEST/$d"; done
 copy_list f | while IFS= read -r -d '' f; do
@@ -197,6 +197,12 @@ if [ "$GIT_INIT" -eq 1 ]; then
 fi
 
 trap - EXIT
+# Remember where the kit lives, so projects can tell when a newer kit is available.
+SETTINGS="$(user_settings_file)"
+if mkdir -p "$(dirname "$SETTINGS")" 2>/dev/null; then
+  { [ -f "$SETTINGS" ] && grep -v '^kit_path=' "$SETTINGS" || true; } > "$SETTINGS.tmp.$$"
+  echo "kit_path=$(abs_dir "$KIT_ROOT")" >> "$SETTINGS.tmp.$$" && mv "$SETTINGS.tmp.$$" "$SETTINGS"
+fi
 cat <<MSG
 Created project "$NAME" ($TYPE) for $OWNER at:
   $DEST

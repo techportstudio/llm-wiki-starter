@@ -142,9 +142,29 @@ def sync_skills():
         return []
 
 
+def kit_update():
+    """'Kit X is available' when the kit folder saved by new-project has a newer version."""
+    f = Path(os.environ.get("LLM_WIKI_SETTINGS") or Path.home() / ".llm-wiki" / "settings")
+    found = re.findall(r"(?m)^kit_path=(.*)$", read(f))
+    if not found:
+        return None
+    kit = Path(found[-1].strip())
+    ver = lambda t: re.search(r'kit_version:\s*"([^"]+)"', t)
+    mine, theirs = ver(read(ROOT / "config.yaml")), ver(read(kit / "config.yaml"))
+    tup = lambda m: tuple(int(x) for x in re.findall(r"\d+", m.group(1)))
+    if mine and theirs and (kit / "scripts" / "upgrade-project").exists() and tup(theirs) > tup(mine):
+        return (f"- Kit {theirs.group(1)} is available (this project is on {mine.group(1)}). Offer to "
+                f"preview it with `{kit.as_posix()}/scripts/upgrade-project {ROOT.as_posix()}`; run it "
+                "with `--apply` only after the owner agrees. Edited files are never overwritten.")
+    return None
+
+
 def maintenance():
-    """Reminders: monthly cleanup due, archive summaries still pending."""
+    """Reminders: newer kit, monthly cleanup due, archive summaries still pending."""
     out = []
+    up = kit_update()
+    if up:
+        out.append(up)
     days = cfg_int("log_archive_after_days", 30)
     log = read(WIKI / "log.md")
     runs = re.findall(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] \w+ \| Monthly cleanup", log)
@@ -156,6 +176,11 @@ def maintenance():
             since = f"last run {last}" if runs else f"never run; project created {last}"
             out.append(f"- Monthly cleanup due ({since}). Offer to run `scripts/cleanup`, show the "
                        "report, and run `scripts/cleanup --apply` only after the owner agrees.")
+    kitnew = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.kit-new")
+                    if ".git" not in p.parts and ".kit-backup" not in p.parts)[:10]
+    if kitnew:
+        out.append("- Kit upgrade left files to merge: " + ", ".join(kitnew) + ". Offer to merge each "
+                   "into its original (protected files through a proposal), then delete the .kit-new file.")
     pending = sorted(p.name for p in (WIKI / "archive").glob("*.md")
                      if re.search(r"(?m)^_Summary pending:", read(p)))
     if pending:

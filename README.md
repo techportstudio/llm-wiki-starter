@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.4.4)
+# LLM Wiki Starter Kit (v0.4.5)
 
 ## Why use this kit
 
@@ -134,6 +134,7 @@ never copied, and the project does not get `scripts/new-project` itself.
 | Script | What it does | Writes files? |
 |---|---|---|
 | `new-project` | Copies the kit, fills placeholders, links the Second Brain and drafts the registration | Only the new folder |
+| `upgrade-project` | Kit only: brings an existing project up to this kit version; edited files are never overwritten | Only with `--apply` |
 | `setup-security` | Tests ignore rules, scans for key patterns, reports controls | Only with `--install-pre-commit` |
 | `link-second-brain` | Saves your Second Brain inbox once, for every new project | `~/.llm-wiki/settings` (outside repos) |
 | `register-project` | Starts a proposal to add this project to the Second Brain registry | `wiki/proposals/` |
@@ -195,6 +196,28 @@ scripts/send-upward wiki/proposals/<file>.md
 ```
 `send-upward` refuses files that still have TODOs, unticked boxes or key-like text.
 The Second Brain owner then reviews the file in its inbox. Nothing ever syncs down.
+
+## Upgrading an existing project
+Projects don't change when the kit does. To bring one up to date, pull the kit, then from
+the kit folder:
+```bash
+git pull
+scripts/upgrade-project ../my-project          # preview: lists what would change
+scripts/upgrade-project ../my-project --apply  # do it, after you agree
+```
+For each kit file it compares the project's copy with the kit version the project started
+from (found in the kit's Git history):
+- missing → added; never edited by you → replaced with the new version;
+- edited by you → kept, and the new version is saved next to it as `<file>.kit-new` to merge;
+- your code (`src/`), sources (`raw/`), outputs and wiki content you wrote are never touched.
+
+Replaced files are backed up to `.kit-backup/<date>/`, `config.yaml` gets the new
+`kit_version`, skills are re-synced and `wiki/log.md` records the upgrade. Once a project
+has been created or upgraded with 0.4.5 or later, each Claude Code session tells you when a
+newer kit is available, and reminds you about `.kit-new` files still to merge
+(`scripts/doctor` shows both). Commit the project first so the upgrade is easy to review.
+A kit downloaded as a ZIP has no history: then every file that differs is kept as
+`.kit-new` instead of replaced.
 
 ## Skills in every AI tool
 Put skills in `skills/own/<name>/SKILL.md` (your own) or `skills/github/<name>/SKILL.md`

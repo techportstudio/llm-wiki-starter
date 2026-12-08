@@ -82,6 +82,16 @@ def main():
         ok("placeholders filled")
     v = re.search(r'kit_version:\s*"([^"]+)"', cfg)
     info(f"kit version {v.group(1) if v else 'unknown'}")
+    kp = re.findall(r"(?m)^kit_path=(.*)$", read(Path(os.environ.get("LLM_WIKI_SETTINGS") or
+                                                       Path.home() / ".llm-wiki" / "settings")))
+    if kp and v:
+        kv = re.search(r'kit_version:\s*"([^"]+)"', read(Path(kp[-1].strip()) / "config.yaml"))
+        t = lambda x: tuple(int(n) for n in re.findall(r"\d+", x))
+        if kv and t(kv.group(1)) > t(v.group(1)):
+            warn(f"kit {kv.group(1)} available: {kp[-1].strip()}/scripts/upgrade-project {ROOT.as_posix()}")
+    left = [p for p in ROOT.rglob("*.kit-new") if ".git" not in p.parts and ".kit-backup" not in p.parts]
+    if left:
+        warn(f"{len(left)} .kit-new file(s) from an upgrade still to merge")
 
     print("2. Tools")
     ok(f"python {sys.version.split()[0]}") if sys.version_info >= (3, 8) else warn("python 3.8+ needed")
