@@ -12,6 +12,7 @@ Update this table only with evidence (command run and result).
 | Session memory hooks (load context, handoff reminder) | Continuity, not security | `.claude/settings.json` + `scripts/hooks/session-memory` | Shipped on | | `scripts/doctor` checks the config; test once in a new session |
 | Agent hook blocking edits to rules/, skills/, raw/ | Protected files | `examples/claude-settings.example.json` + `scripts/hooks/protect-paths` | Not installed | | Copy to `.claude/settings.json`, then test |
 | `lnk` approval hooks (`lnk approve <id>`) | Hard stop | Nothing | Not available | | Tool not identified; see status.md |
+| Ask before commit and push | Hard stop | AGENTS.md rule 3, owner-rules.md | Policy only | | No technical gate; the agent tool's own permission settings can enforce it |
 | Branch protection | Hard stop | Nothing | Not configured | | Needs a Git host and owner action |
 | Prompt injection defense | S3 | AGENTS.md rule 5 | Policy only | | No technical filter |
 | Exfiltration guard | S4 | AGENTS.md rule 6 | Policy only | | No network control |
