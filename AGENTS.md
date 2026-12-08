@@ -76,12 +76,16 @@ Claude Code is reminded by a hook when files changed since the last handoff.
 Track work items in `wiki/tasks.md` with `scripts/task add|done|list`.
 `scripts/doctor` checks the whole setup.
 
-## Decisions (ask first)
-A one-off instruction ("not white here") is not a decision. Before writing to
-`wiki/decisions.md`, ask the owner in one line: record it, and for which scope (whole project
-or one area)? Write only on a yes, with Scope and Status. When a decision changes, add a new
-entry and mark the old one `superseded by D-000X`; never delete. Follow only `active` entries,
-within their scope; the owner's latest instruction wins over any entry.
+## Decisions (ask first, confirm scope)
+A one-off instruction ("not white here") is not a decision. To record one, first show the
+owner the draft entry from the `wiki/decisions.md` template, with Decision, Scope (whole
+project or specific), Applies to, Does not apply to, and the owner's words, and ask: "Record
+this? Is the scope right?" Write only after a yes, exactly as confirmed. If the scope is
+unclear, ask; never widen it yourself. A change = new entry; mark the old one `superseded by
+D-000X`, never delete. Follow only `active` entries, within their scope; the owner's latest
+instruction wins. No guessing: record only what the owner said in this session, quote their
+words exactly, never infer a decision from code or sources, and leave a field "ask owner"
+rather than invent it. Keep it light: one short confirmation per decision, no interrogation.
 
 ## Catalog
 Record reusable components, functions and scripts in `wiki/catalog.md` with path and dependencies.
