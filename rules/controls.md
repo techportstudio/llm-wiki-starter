@@ -16,4 +16,5 @@ Update this table only with evidence (command run and result).
 | Prompt injection defense | S3 | AGENTS.md rule 5 | Policy only | | No technical filter |
 | Exfiltration guard | S4 | AGENTS.md rule 6 | Policy only | | No network control |
 | Package and execution approval | S5, S6 | AGENTS.md rule 3 | Policy only | | Depends on the agent tool's own permission settings |
+| Auto-link to Second Brain at project creation | S9 (upward only) | `scripts/link-second-brain` + `scripts/new-project` | Shipped on once linked | | Links and drafts only; nothing is sent without `send-upward` |
 | No downward sync | S9 | `central_inbox.auto_sync_down: false` | Policy only | | No script syncs down |

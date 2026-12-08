@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.3.0)
+# LLM Wiki Starter Kit (v0.4.0)
 
 ## Why use this kit
 
@@ -32,8 +32,9 @@ never copied, and the project does not get `scripts/new-project` itself.
 ## Scripts
 | Script | What it does | Writes files? |
 |---|---|---|
-| `new-project` | Copies the kit and fills placeholders | Only the new folder |
+| `new-project` | Copies the kit, fills placeholders, links the Second Brain and drafts the registration | Only the new folder |
 | `setup-security` | Tests ignore rules, scans for key patterns, reports controls | Only with `--install-pre-commit` |
+| `link-second-brain` | Saves your Second Brain inbox once, for every new project | `~/.llm-wiki/settings` (outside repos) |
 | `register-project` | Starts a proposal to add this project to the Second Brain registry | `wiki/proposals/` |
 | `new-lesson` | Starts an upward lesson proposal for the Second Brain | `wiki/proposals/` |
 | `send-upward` | Checks a finished proposal and copies it to the Second Brain inbox | Only the inbox folder |
@@ -60,16 +61,32 @@ The handoff is plain Markdown, so Codex, Gemini or a local model can continue fr
 `AGENTS.md` tells every tool to read it first. Hooks write only to `.claude/state/`
 (git-ignored); the agent writes the wiki.
 
-## Sending knowledge up to a Second Brain
-Upward proposals use the Second Brain's inbox format, so its checks accept them as-is.
+## Linking projects to your Second Brain (automatic)
+Link once, on each computer:
 ```bash
-scripts/register-project --stack "Python, Ollama" --tags "rag, local-llm"   # once per project
+scripts/link-second-brain "C:/Users/you/Desktop/second-brain/inbox"
+```
+The folder is saved in `~/.llm-wiki/settings`, outside every repo, so the public kit
+never holds your paths. From then on, every `scripts/new-project`:
+1. sets `central_inbox.path` in the new project's `config.yaml`,
+2. writes the registration draft in `wiki/proposals/` (name, type and date filled in),
+3. notes both in `wiki/log.md` and `wiki/status.md`.
+
+Each Claude Code session then starts with a reminder of anything not sent yet: the
+registration, lessons, or a project that is not linked or registered. `scripts/doctor`
+shows the same. Use `--inbox DIR` for a different Second Brain, or `--no-link` to skip.
+Running `link-second-brain` inside an older project links that project too.
+
+**Sending stays your decision.** Nothing is copied to the Second Brain automatically:
+safety rule S9 allows upward sharing only through reviewed proposal files, and a scan
+can catch keys but not client names. You (or your agent, when you ask) fill in the TODOs,
+you tick the privacy checklist, then one command sends it:
+```bash
 scripts/new-lesson --title "Chunk size 512 beat 1024 for code search" --target lessons
-# fill in the TODOs and tick the privacy checklist in the new file, then:
 scripts/send-upward wiki/proposals/<file>.md
 ```
 `send-upward` refuses files that still have TODOs, unticked boxes or key-like text.
-Set `central_inbox.path` in `config.yaml` once, or pass `--inbox DIR`.
+The Second Brain owner then reviews the file in its inbox. Nothing ever syncs down.
 
 ## Policy versus enforced
 See `rules/controls.md`. Out of the box every protection is written policy except
