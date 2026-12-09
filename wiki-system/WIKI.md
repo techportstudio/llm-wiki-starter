@@ -1,8 +1,7 @@
 # WIKI.md: the wiki system's rulebook (kit file)
 
-This file belongs to the LLM wiki system, not to the project. It is the same in every project
-made with the kit and only a kit upgrade changes it: never edit it, and never write anything
-about the project here. Keep it under 100 lines.
+A kit file: the same in every project, changed only by kit upgrades. Never edit it and never
+write anything about the project here. Keep it under 100 lines.
 
 Scope: these rules govern the project memory only: `wiki/`, `raw/`, the log, handoff, tasks and
 decisions entries. Architecture, code, design, style, workflow and release practice follow the
@@ -15,7 +14,7 @@ conflicts with one, tell the owner before acting.
 2. `wiki/handoff.md` (last session) and the open tasks in `wiki/tasks.md`.
 3. `wiki/index.md` (map of all memory pages) and the last 5 entries of `wiki/log.md`.
 4. Only the `wiki/` pages the current task needs. `wiki-system/scripts/search WORDS` finds them.
-Claude Code loads items 2-3 automatically at session start (`wiki-system/scripts/hooks/session-memory`).
+Claude Code loads the handoff, open tasks, recent log and the index catalog at session start.
 
 ## Layout of the memory
 - `raw/`: immutable source originals. Read them, never edit, move or delete them.
@@ -96,6 +95,6 @@ the old one `superseded by D-000X`, never delete. Follow only `active` entries, 
 scope; the owner's latest instruction wins. Record only what the owner said in this session,
 quote their words, and leave a field "ask owner" rather than invent it.
 
-## Catalog and log format
-Record reusable components in `wiki/catalog.md` (path, dependencies, By). Log headings:
+## Catalog and log
+`wiki/catalog.md`: reusable components (path, dependencies, By). Log headings:
 `## [YYYY-MM-DD] <ingest|query|lint|decision|handoff|setup> | <short title> | <tool> (<model>)`

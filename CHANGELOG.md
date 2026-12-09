@@ -11,6 +11,11 @@ README (`scripts/upgrade-project`).
   `wiki/index.md`. It is memory: the AI keeps it current with `Changed:` lines, never deletes
   it, and keeps it a short map (lint warns over 80 lines). `AGENTS.md`, `CLAUDE.md` and
   `GEMINI.md` point to it; `adopt-project` writes the code folders it found there.
+- `wiki/index.md` stays current: `build-index --check`; lint and doctor warn when the catalog
+  is out of date. Claude Code's session start now loads the catalog (up to 25 entries) with
+  the handoff, tasks and log. Doctor lists the entry file, memory guide, overview and index.
+- `.kit/MAINTAINING.md`: in the kit repository, `AGENTS.md` tells AI tools that the files are
+  templates and to follow this note instead (projects have no `.kit/` folder).
 - Review fixes: new-project's next steps, upgrade-project help, README, FAQ, project README and
   STRUCTURE counts brought up to date; lint checks that `wiki-system/WIKI.md` and
   `wiki/overview.md` exist. Projects made with 0.6.0 keep their `PROJECT.md` (the project's own

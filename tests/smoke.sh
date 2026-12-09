@@ -35,13 +35,16 @@ out="$($PY wiki-system/scripts/lint)"; grep -q 'L-0009: missing Evidence' <<<"$o
 mv "$TMP/lessons.bak" wiki/lessons.md
 mkdir -p wiki/topics && printf -- '---\ntitle: Stripe\ntype: entity\nsummary: Payment provider chosen for checkout\nupdated: 2026-12-10\nsources: [SRC-0001]\n---\n# Stripe\n' > wiki/topics/stripe.md
 out="$($PY wiki-system/scripts/build-index)"; grep -q '## Entities' <<<"$out" && grep -q 'Stripe](topics/stripe.md): Payment provider chosen for checkout (2026-12-10, 1 source(s))' <<<"$out" || fail "index catalog: $out"
+out="$($PY wiki-system/scripts/lint)"; grep -q 'catalog is out of date' <<<"$out" || fail "lint did not see a stale index: $out"
 rm wiki/topics/stripe.md
 $PY wiki-system/scripts/build-index >/dev/null
+$PY wiki-system/scripts/build-index --check >/dev/null || fail "index reported stale on a fresh project"
 $PY wiki-system/scripts/digest >/dev/null
 $PY wiki-system/scripts/search handoff >/dev/null || true
 $PY wiki-system/scripts/doctor > doctor.txt || true
 grep -q 'placeholders filled' doctor.txt || fail "doctor: placeholders"
 grep -q 'approved skills loaded' doctor.txt || fail "doctor: skills"
+grep -q 'index catalog up to date' doctor.txt && grep -q 'project overview present' doctor.txt || fail "doctor: guides and catalog"
 
 step "tasks and cleanup"
 out="$($PY wiki-system/scripts/task add "first task")"; grep -q 'T-001' <<<"$out" || fail "task add"

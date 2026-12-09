@@ -126,7 +126,12 @@ def main():
     if pend:
         warn("archive summaries pending: " + ", ".join(pend))
 
-    print("5. Wiki lint")
+    print("5. Wiki: guides, catalog, lint")
+    for f, what in (("AGENTS.md", "entry file"), ("wiki-system/WIKI.md", "memory guide"),
+                    ("wiki/overview.md", "project overview"), ("wiki/index.md", "index catalog")):
+        ok(f"{what} present ({f})") if (ROOT / f).exists() else warn(f"{what} missing: {f}")
+    code, _ = run([sys.executable, "wiki-system/scripts/build-index", "--check"])
+    ok("index catalog up to date") if code == 0 else warn("index catalog out of date: run wiki-system/scripts/build-index --apply")
     code, out = run([sys.executable, "wiki-system/scripts/lint"])
     m = re.search(r"(\d+) error\(s\), (\d+) warning\(s\)", out)
     if not m:

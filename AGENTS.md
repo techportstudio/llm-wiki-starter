@@ -4,6 +4,9 @@ Project: {{PROJECT_NAME}} | Type: {{PROJECT_TYPE}} | Owner: {{OWNER_NAME}}
 Claude Code, Codex and Gemini start here (`CLAUDE.md` and `GEMINI.md` load this file and the
 two below). This file belongs to the project; the kit creates it once and never changes it.
 
+(In the kit repository itself, where a `.kit/` folder exists, these files are templates:
+follow `.kit/MAINTAINING.md` instead.)
+
 Read two guides before any work:
 
 ## 1. The memory: `wiki-system/WIKI.md`

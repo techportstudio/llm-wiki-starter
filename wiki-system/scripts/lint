@@ -10,6 +10,7 @@ Usage: wiki-system/scripts/lint                     full report (exit 1 if error
 import datetime as dt
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -320,6 +321,12 @@ def full():
         errors.append("wiki-system/WIKI.md is missing (the memory guide); run upgrade-project from the kit.")
     elif len(wk.read_text().splitlines()) > MAX_RULES:
         errors.append(f"wiki-system/WIKI.md is over {MAX_RULES} lines (a kit file; report it to the kit).")
+    bi = ROOT / "wiki-system" / "scripts" / "build-index"
+    if bi.exists() and (WIKI / "index.md").exists():
+        r = subprocess.run([sys.executable, str(bi), "--check"], capture_output=True, text=True)
+        if r.returncode != 0:
+            warns.append("wiki/index.md catalog is out of date (a page is missing or its summary "
+                         "changed): run wiki-system/scripts/build-index --apply")
     ov = WIKI / "overview.md"
     if not ov.exists():
         warns.append("wiki/overview.md is missing (the project overview that AGENTS.md points to).")

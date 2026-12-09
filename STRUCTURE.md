@@ -3,20 +3,20 @@
 | | Folders | Files | Size |
 |---|---|---|---|
 | A new project made with the kit | 29 | 66 | about 105 KB |
-| The template (this kit repository) | 29 | 72 | about 245 KB |
+| The template (this kit repository) | 29 | 73 | about 245 KB |
 
 Files by type:
 
 | Type | New project | Template (kit repository) |
 |---|---|---|
-| Markdown pages (`.md`) | 41 | 45 |
+| Markdown pages (`.md`) | 41 | 46 |
 | Scripts (`wiki-system/scripts/`, including 4 hooks; the kit also has 3 in `scripts/`) | 14 | 17 |
 | Test script (`tests/`) | 0 | 1 |
 | Settings (`.json`) | 1 | 1 |
 | Settings (`.yaml`, `.yml`) | 1 | 2 |
 | Git and setup files (`.gitignore`, `.gitattributes`, `.env.example`) | 3 | 3 |
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
-| **Total** | **66** | **72** |
+| **Total** | **66** | **73** |
 
 All plain text: no images or large files. Counted for kit version 0.6.0; a project grows only
 with what you add.
@@ -235,6 +235,7 @@ them. Memory safety (S2, S3, S4, S9, no deleting memory) is in `wiki-system/safe
 | `scripts/upgrade-project` | Brings an existing project up to the current kit version |
 | `scripts/adopt-project` | Gives a project started without the kit the kit's files, without changing its own |
 | `.kit/plans/` | Design plans for kit changes |
+| `.kit/MAINTAINING.md` | Rules for an AI or person working on the kit itself (the files are templates) |
 | `.kit/README.project.md` | The template for each project's own `README.md` |
 | `tests/smoke.sh` | Smoke test: creates a project and runs every script |
 | `.github/workflows/test.yml` | Runs the smoke test on GitHub (Linux, macOS, Windows) for every change |
