@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# Git pre-commit hook: blocks committing .env files, key files and likely secrets.
-# Installed only by: scripts/setup-security --install-pre-commit
+# Git pre-commit hook: blocks committing .env files, key files and likely secrets, and
+# (scripts/hooks/wiki-guard) commits that delete project memory: raw/ files, wiki pages,
+# decisions, lessons, tasks, sources or log entries.
+# Installed by new-project --git or: scripts/setup-security --install-pre-commit
 set -u
 fail=0
+# Memory guard first: it also covers deleted files, which the secret checks below skip.
+if [ -f scripts/hooks/wiki-guard ]; then
+  bash scripts/py scripts/hooks/wiki-guard || exit 1
+fi
+
 files=$(git diff --cached --name-only --diff-filter=ACM)
 [ -z "$files" ] && exit 0
 

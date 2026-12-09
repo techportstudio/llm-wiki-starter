@@ -53,6 +53,45 @@ echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory end >/dev/null
 
 step "path protection"
 printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/rules/safety.md"}}' "$(native "$TMP/p")" | $PY scripts/hooks/protect-paths 2>/dev/null && fail "rules/ not protected" || true
+grep -q 'protect-paths' .claude/settings.json || fail "protect-paths not on by default"
+hook() { $PY scripts/hooks/protect-paths 2>/dev/null; }
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/wiki/decisions.md","old_string":"## D-0001 | X\\n- y","new_string":"- y"}}' "$(native "$TMP/p")" | hook && fail "edit removing a decision not blocked" || true
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/wiki/decisions.md","old_string":"## D-0001 | X\\n- Status: active","new_string":"## D-0001 | X\\n- Status: dropped"}}' "$(native "$TMP/p")" | hook || fail "status change blocked"
+printf '{"tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m x"}}' | hook && fail "--no-verify not blocked" || true
+printf '{"tool_name":"Bash","tool_input":{"command":"WIKI_GUARD_OWNER_OK=1 git commit -m x"}}' | hook && fail "owner override not blocked for the agent" || true
+printf '{"tool_name":"Bash","tool_input":{"command":"rm -f wiki/lessons.md"}}' | hook && fail "rm in wiki/ not blocked" || true
+printf '{"tool_name":"Bash","tool_input":{"command":"ls wiki/ && git status"}}' | hook || fail "harmless command blocked"
+
+step "who wrote it (provenance)"
+$PY scripts/task add "provenance task" --by "Codex (gpt-5)" >/dev/null
+grep -q 'provenance task (added .* by Codex (gpt-5))' wiki/tasks.md || fail "task --by not recorded"
+tid="$(grep -o 'T-[0-9]* provenance task' wiki/tasks.md | cut -d' ' -f1)"
+$PY scripts/task done "$tid" --by "Claude Code (Opus 5.5)" >/dev/null
+grep -q "(done .* by Claude Code (Opus 5.5))" wiki/tasks.md || fail "task done --by not recorded"
+printf '\n## L-0005 | No author\n- Date: 2026-12-09 | Evidence: x | Tag: VERIFIED\n- Lesson: y\n- shareable: no\n' >> wiki/lessons.md
+out="$($PY scripts/lint)"; grep -q "wiki/lessons.md: no 'By'" <<<"$out" || fail "lint: missing By not reported: $out"
+sed -i.bak 's/^- Lesson: y$/- By: Gemini CLI (gemini-3), 2026-12-09\n- Lesson: y/' wiki/lessons.md && rm -f wiki/lessons.md.bak
+out="$($PY scripts/lint)"; grep -q "no 'By'" <<<"$out" && fail "lint: By present but still reported: $out" || true
+
+step "commit guard (nothing in the memory is deleted)"
+g() { git -c user.name=t -c user.email=t@t "$@"; }
+mkdir -p raw && echo "brief" > raw/brief.txt
+g add -A && g commit -qm "base" || fail "base commit blocked"
+printf '\n## D-0001 | Keep\n- Date: 2026-12-09 | Decided by: owner | Status: active\n' >> wiki/decisions.md
+g commit -qam "add decision" || fail "adding a decision blocked"
+sed -i.bak '/^## D-0001 | Keep$/d' wiki/decisions.md && rm -f wiki/decisions.md.bak
+g commit -qam "drop decision" 2>/dev/null && fail "deleting a decision was committed" || true
+g checkout -q -- wiki/decisions.md
+echo "changed" >> raw/brief.txt; g commit -qam "edit raw" 2>/dev/null && fail "raw/ change was committed" || true
+g checkout -q -- raw/brief.txt
+g rm -q wiki/catalog.md; g commit -qm "delete page" 2>/dev/null && fail "deleting a wiki page was committed" || true
+g reset -q HEAD wiki/catalog.md; g checkout -q -- wiki/catalog.md
+head="$(grep -m1 '^## \[' wiki/log.md)"; mkdir -p wiki/archive
+printf '# Log archive\n\n%s\n' "$head" > wiki/archive/log-test.md
+grep -vF "$head" wiki/log.md > "$TMP/log.tmp" && cat "$TMP/log.tmp" > wiki/log.md
+g add -A && g commit -qm "move old log entry to archive" || fail "moving a log entry to archive blocked"
+sed -i.bak '/^## L-0005 /d' wiki/lessons.md && rm -f wiki/lessons.md.bak
+WIKI_GUARD_OWNER_OK=1 g commit -qam "owner deletes a lesson" || fail "owner override did not work"
 
 step "upgrade-project on a current project"
 cd "$KIT"
@@ -83,6 +122,20 @@ if git -C "$KIT" cat-file -e "$LINKED^{commit}" 2>/dev/null; then
   out="$($PY scripts/upgrade-project "$TMP/linked")"; grep -q 'Already up to date' <<<"$out" || fail "second upgrade not idempotent: $out"
 else
   echo "(kit history not available; skipping the v0.4.6 upgrade test)"
+fi
+
+V050=6e092ed   # kit v0.5.0: an upgrade must not overwrite memory pages, and must pass the commit guard
+if git -C "$KIT" cat-file -e "$V050^{commit}" 2>/dev/null; then
+  step "upgrade-project from v0.5.0 passes the commit guard"
+  git -C "$KIT" worktree add -q "$TMP/kit050" "$V050"
+  bash "$TMP/kit050/scripts/new-project" --name v050 --dest "$TMP/v050" --git >/dev/null
+  git -C "$KIT" worktree remove --force "$TMP/kit050"
+  ( cd "$TMP/v050" && git add -A && git -c user.name=t -c user.email=t commit -qm base )
+  $PY scripts/upgrade-project "$TMP/v050" --apply >/dev/null
+  [ -f "$TMP/v050/wiki/log.md.kit-new" ] || fail "memory page log.md was overwritten instead of .kit-new"
+  grep -q '^## \[.*\] setup | Project created from starter kit$' "$TMP/v050/wiki/log.md" || fail "original log heading changed"
+  ( cd "$TMP/v050" && cp scripts/hooks/pre-commit .git/hooks/pre-commit && git add -A &&
+    git -c user.name=t -c user.email=t commit -qm upgrade ) || fail "upgrade commit blocked by the guard"
 fi
 
 OLD=e3761b7   # kit v0.3.0

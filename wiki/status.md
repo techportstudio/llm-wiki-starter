@@ -17,7 +17,7 @@ Nothing below is enabled until the owner decides. Record each answer in [decisio
 | Retention: how long raw sources and logs are kept | Keep everything | PENDING |
 | Integrations: which providers/APIs may be enabled | None (all `manual`) | PENDING |
 | Conventions: naming, tags, page types beyond defaults | Kit defaults | PENDING |
-| Controls: install pre-commit secret check and path-protection hook (session hooks are already on) | Not installed | PENDING |
+| Controls: confirm the protections (path-protection hook on by default; pre-commit secret and memory guard installed with `--git`) | Hook on; pre-commit only with `--git` | PENDING |
 
 ## Open questions
 - (none yet)

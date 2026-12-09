@@ -2,14 +2,18 @@
 """Manage wiki/tasks.md.
 
 Usage: scripts/task                 list open tasks
-       scripts/task add "text"      add an open task (gets the next ID, e.g. T-004)
-       scripts/task done T-004      mark a task done (moves it to Done with today's date)
+       scripts/task add "text" [--by "Tool (model)"]
+                                    add an open task (gets the next ID, e.g. T-004)
+       scripts/task done T-004 [--by "Tool (model)"]
+                                    mark a task done (moves it to Done with today's date)
+  --by says which AI tool and model did it (default: $LLM_WIKI_AGENT, else "unknown").
        scripts/task all             list open and done tasks
        scripts/task archive [--apply]
                                     list (or move to wiki/archive/tasks-YYYY.md) done tasks
                                     older than log_archive_after_days; nothing is deleted
 """
 import datetime as dt
+import os
 import re
 import sys
 from pathlib import Path
@@ -19,7 +23,7 @@ TASKS = ROOT / "wiki" / "tasks.md"
 ARCHIVE = ROOT / "wiki" / "archive"
 TODAY = dt.date.today().isoformat()
 LINE = re.compile(r"^- \[( |x)\] (T-\d+) (.*)$")
-DONE_ON = re.compile(r"\(done (\d{4}-\d{2}-\d{2})\)\s*$")
+DONE_ON = re.compile(r"\(done (\d{4}-\d{2}-\d{2})(?: by .*)?\)\s*$")
 
 
 def archive_days():
@@ -113,6 +117,13 @@ def main(args):
     if args and args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
+    by = os.environ.get("LLM_WIKI_AGENT", "").strip() or "unknown"
+    if "--by" in args:
+        i = args.index("--by")
+        if i + 1 >= len(args) or not args[i + 1].strip() or "\n" in args[i + 1]:
+            sys.exit('task: --by needs a value like "Codex (gpt-5)"')
+        by = args[i + 1].strip()
+        args = args[:i] + args[i + 2:]
     lines = load()
     cmd = args[0] if args else "list"
     if cmd in ("list", "all"):
@@ -128,7 +139,7 @@ def main(args):
             sys.exit('task: give one line of text, e.g. scripts/task add "fix login"')
         ids = [int(m.group(2)[2:]) for m in map(LINE.match, lines) if m] + archived_ids()
         tid = f"T-{max(ids, default=0) + 1:03d}"
-        insert_at_end_of(lines, "open", f"- [ ] {tid} {text} (added {TODAY})")
+        insert_at_end_of(lines, "open", f"- [ ] {tid} {text} (added {TODAY} by {by})")
         save(lines)
         print(f"Added {tid}: {text}")
         return 0
@@ -142,7 +153,7 @@ def main(args):
                 if m.group(1) == "x":
                     sys.exit(f"task: {tid} is already done")
                 del lines[i]
-                insert_at_end_of(lines, "done", f"- [x] {tid} {m.group(3)} (done {TODAY})")
+                insert_at_end_of(lines, "done", f"- [x] {tid} {m.group(3)} (done {TODAY} by {by})")
                 save(lines)
                 print(f"Done {tid}: {m.group(3)}")
                 return 0

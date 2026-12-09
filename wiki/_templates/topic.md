@@ -1,6 +1,8 @@
 ---
 title:
 updated:
+created_by: <tool> (<model>)
+updated_by: <tool> (<model>)
 sources: []
 ---
 # <Topic>
