@@ -5,7 +5,7 @@ project:
   type: "{{PROJECT_TYPE}}"
   owner: "{{OWNER_NAME}}"
   created: "{{CREATED_DATE}}"
-  kit_version: "0.6.1"
+  kit_version: "0.6.2"
 
 paths:
   rulebook: AGENTS.md

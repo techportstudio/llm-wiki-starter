@@ -86,6 +86,18 @@ them; only its memory safety rules (no deleting memory, no secrets in memory) al
 The project's rules (`rules/`) are limits. Decisions (`wiki/decisions.md`) are this project's choices.
 Skills (`skills/`) are reusable how-to recipes.
 
+**Can a project rule change how the memory works?**
+No. The two never cover the same thing: `wiki-system/` governs only the memory (`wiki/`,
+`raw/`, log, handoff, decisions), and the project's `rules/` govern only the project (code,
+design, style, workflow, git, release). If a project rule tries to change the memory, the AI
+follows `wiki-system/` and tells you.
+
+**When is the memory written?**
+On events, not on a timer: a new source (summary, related pages, index, log), a decision you
+confirm, a good answer you agree to keep, and the handoff at session end or before switching
+tools. Lint is run by the AI from time to time and after large ingests; the monthly cleanup
+is suggested at session start when it is due. Nothing is written at session start.
+
 **A rule just for this project?**
 `rules/owner-rules.md`, under "Project-specific rules". The AI proposes it, and you approve it.
 

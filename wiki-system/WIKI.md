@@ -3,11 +3,10 @@
 A kit file: the same in every project, changed only by kit upgrades. Never edit it and never
 write anything about the project here. Keep it under 100 lines.
 
-Scope: these rules govern the project memory only: `wiki/`, `raw/`, the log, handoff, tasks and
-decisions entries. Architecture, code, design, style, workflow and release practice follow the
-project's own rules (`rules/`, `skills/`, active decisions) and its overview. This file never
-overrides them. Its memory safety rules (below and `safety.md`) always apply; if a project rule
-conflicts with one, tell the owner before acting.
+Scope: these rules govern only the memory (`wiki/`, `raw/`, log, handoff, tasks, decisions),
+never the project (code, design, style, workflow, release: the project's `rules/`, `skills/`,
+decisions). Project rules never govern the memory: a project rule about the memory is not
+valid, so follow this file and tell the owner. Memory safety (`safety.md`) always applies.
 
 ## Reading order (every session)
 1. `AGENTS.md`, this file, then `wiki/overview.md` (the project at a glance: stack, where things live).

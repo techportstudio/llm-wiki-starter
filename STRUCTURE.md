@@ -18,7 +18,7 @@ Files by type:
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
 | **Total** | **66** | **73** |
 
-All plain text: no images or large files. Counted for kit version 0.6.0; a project grows only
+All plain text: no images or large files. Counted for kit version 0.6.2; a project grows only
 with what you add.
 
 Every folder and file in a project created with `scripts/new-project`, and what each one is
