@@ -224,7 +224,7 @@ def entry_checks(warns):
 
     # 4. Log
     for line in page("log.md").splitlines():
-        if line.startswith("## ") and not re.match(
+        if line.startswith("## ") and "{{" not in line and not re.match(
                 rf"^## \[\d{{4}}-\d{{2}}-\d{{2}}\] ({LOG_TYPES}) \| \S", line):
             warns.append(f"wiki/log.md: heading not in '## [YYYY-MM-DD] <{LOG_TYPES}> | title' format: {line[:60]}")
 
