@@ -27,6 +27,9 @@ README (`scripts/upgrade-project`).
   `shareable: yes|no`), tasks (`- [ ] T-001 text`), log headings, catalog rows (name, path,
   dependencies; path exists), source rows (SRC-0001 IDs, title, origin, captured date, raw
   path) and proposals (status line). Duplicate IDs are reported too.
+- CI, temporary: the macOS test no longer fails the workflow, because GitHub has not
+  assigned a macOS runner since 2026-12-08 (the job never starts). Linux and Windows must
+  still pass. To be removed once macOS runs again; review by 2027-01-09.
 - Fix (was 0.4.7 in an unmerged pull request): the secret check no longer mistakes words like
   `task-based-asynchronous-programming` for an `sk-` API key; `sk-` now has to start a word.
   Affects the pre-commit hook and `scripts/setup-security`.
