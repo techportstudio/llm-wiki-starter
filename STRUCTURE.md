@@ -2,23 +2,23 @@
 
 | | Folders | Files | Size |
 |---|---|---|---|
-| A new project made with the kit | 29 | 66 | about 105 KB |
-| The template (this kit repository) | 29 | 73 | about 245 KB |
+| A new project made with the kit | 27 | 64 | about 110 KB |
+| The template (this kit repository) | 27 | 71 | about 250 KB |
 
 Files by type:
 
 | Type | New project | Template (kit repository) |
 |---|---|---|
-| Markdown pages (`.md`) | 41 | 46 |
+| Markdown pages (`.md`) | 39 | 44 |
 | Scripts (`wiki-system/scripts/`, including 4 hooks; the kit also has 3 in `scripts/`) | 14 | 17 |
 | Test script (`tests/`) | 0 | 1 |
 | Settings (`.json`) | 1 | 1 |
 | Settings (`.yaml`, `.yml`) | 1 | 2 |
 | Git and setup files (`.gitignore`, `.gitattributes`, `.env.example`) | 3 | 3 |
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
-| **Total** | **66** | **73** |
+| **Total** | **64** | **71** |
 
-All plain text: no images or large files. Counted for kit version 0.6.2; a project grows only
+All plain text: no images or large files. Counted for kit version 0.6.3; a project grows only
 with what you add.
 
 Every folder and file in a project created with `scripts/new-project`, and what each one is
@@ -100,9 +100,7 @@ project-name/
 │   ├── settings.json        Claude Code hooks: memory, reminders               [2] [5]
 │   └── skills/              Skill copies for Claude Code                       [1] [2]
 ├── .agents/skills/          Skill copies for Codex and Gemini                  [1] [2]
-├── engines/                 Empty slot: output engines (video, PDF)            [S]
 ├── providers/               Empty slot: external services; needs your OK       [S] [R]
-├── examples/                Slot for inactive configuration examples           [S]
 └── wiki-system/             The wiki system: kit files, never edited here      [R]
     ├── WIKI.md              The memory guide: reading order, rules, workflows  [2] [R]
     ├── safety.md            S2, S3, S4, S9, no deleting memory                 [R]
@@ -128,7 +126,7 @@ project-name/
 | 5. Session end | The handoff is rewritten and the log gets an entry; commit and push after your OK |
 | 6. Upkeep | Monthly cleanup to `wiki/archive/`, health checks with `doctor`, kit upgrades with `upgrade-project` |
 | R. Rules | `wiki-system/` governs the memory; `AGENTS.md` and `rules/` govern everything else in the project |
-| S. Slots | `engines/`, `providers/` and `examples/` stay inactive until you add or enable something |
+| S. Slots | `providers/` stays inactive until you enable a service |
 
 ## Top level
 
@@ -204,7 +202,6 @@ them. Memory safety (S2, S3, S4, S9, no deleting memory) is in `wiki-system/safe
 | `wiki-system/prompts/query.md` | Prompt: answer a question from the wiki, with sources |
 | `wiki-system/prompts/lint.md` | Prompt: run the wiki health check and propose repairs |
 | `wiki-system/prompts/handoff.md` | Prompt: write the handoff before a session ends or you switch tools |
-| `engines/` | Empty slot for output engines, such as video or PDF generation. One folder per engine |
 | `providers/` | Empty slot for external services and APIs. Enabling one needs your OK and a decision entry |
 
 ## Scripts: `wiki-system/scripts/`

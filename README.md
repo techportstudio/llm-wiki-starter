@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.6.2)
+# LLM Wiki Starter Kit (v0.6.3)
 
 Questions? See the [FAQ](FAQ.md). Every folder and file explained: [STRUCTURE.md](STRUCTURE.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 

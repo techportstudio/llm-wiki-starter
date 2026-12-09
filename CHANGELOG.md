@@ -4,6 +4,16 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.6.3 (2026-12-10)
+- Removed the empty `engines/` and `examples/` folders from new projects: nothing used them.
+  `providers/` (services stay off until approved), `output/` and `src/` stay. Existing
+  projects keep their copies.
+- `config.yaml`: `decisions_pending` removed (an old copy of the table in `wiki/status.md`,
+  already missing one decision; nothing read it). Upgrades remove it from older projects
+  (backup first). `paths`, `steps` and `source_id_prefix` are marked informational: no
+  script reads them.
+- `setup-security` no longer points to `examples/README.md` for the path-protection hook.
+
 ## 0.6.2 (2026-12-10)
 - **Memory rules and project rules never cover the same thing.** `wiki-system/` governs only
   the memory (`wiki/`, `raw/`, log, handoff, decisions) and never the project; the project's
