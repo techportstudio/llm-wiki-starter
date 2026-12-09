@@ -1,238 +1,295 @@
-# Project structure
+# Structure: the kit, a project, and how they work
+
+Every folder and file in the kit repository and in a project made with
+`scripts/new-project`, what each one is for, and how the AI uses them. Counted for kit
+version 0.6.3. All plain text: no images or large files.
+
+## Size
 
 | | Folders | Files | Size |
 |---|---|---|---|
-| A new project made with the kit | 27 | 64 | about 110 KB |
-| The template (this kit repository) | 27 | 70 | about 230 KB |
+| **The kit repository** (this template, with its own tools and docs) | 27 | 70 | about 231 KB |
+| **A new project** made from it | 27 | 64 | about 114 KB |
 
-Files by type:
+What a new project's 114 KB is made of:
 
-| Type | New project | Template (kit repository) |
+| Part | Size | What it is |
 |---|---|---|
-| Markdown pages (`.md`) | 39 | 43 |
-| Scripts (`wiki-system/scripts/`, including 4 hooks; the kit also has 3 in `scripts/`) | 14 | 17 |
-| Test script (`tests/`) | 0 | 1 |
-| Settings (`.json`) | 1 | 1 |
-| Settings (`.yaml`, `.yml`) | 1 | 2 |
-| Git and setup files (`.gitignore`, `.gitattributes`, `.env.example`) | 3 | 3 |
-| Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
-| **Total** | **64** | **70** |
+| `wiki-system/` | 85 KB | The wiki system: rulebook, scripts, hooks, prompts, templates |
+| `wiki/` | 8 KB | The memory, still empty pages |
+| `rules/` | 7 KB | The project's rule starters |
+| Top-level files | 7 KB | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`, `config.yaml`, Git files |
+| `skills/`, `.claude/`, `.agents/` | 5 KB | Skill folders, skill copies, Claude Code hook settings |
+| `raw/`, `src/`, `output/`, `providers/` | 1 KB | Empty folders with a short README |
 
-All plain text: no images or large files. Counted for kit version 0.6.3; a project grows only
-with what you add.
+The kit adds about 117 KB that never goes into a project: its tools in `scripts/` (47 KB),
+`.kit/` (21 KB), `tests/` (19 KB), docs (`README.md`, `STRUCTURE.md`, `CHANGELOG.md`) and
+the GitHub test workflow. A project grows only with what you and the AI add.
 
-Every folder and file in a project created with `scripts/new-project`, and what each one is
-for. How the memory works is in `wiki-system/WIKI.md`.
+## Three zones that never mix
 
-**Who writes it:** **AI** means the agent keeps it up to date while you work; each entry records which AI tool and model wrote it (`By:`), and nothing is deleted. **You** means it is
-yours to edit. **Protected** means it changes only through a proposal you approve. **Script**
-means a script creates or updates it. Most folders also contain a short `README.md` that
-explains the folder; those aren't listed separately.
+```mermaid
+flowchart LR
+  subgraph K["wiki-system/ : the wiki system (kit files)"]
+    K1["WIKI.md: how the memory works"]
+    K2["scripts, hooks, prompts, templates"]
+  end
+  subgraph P["The project's own files"]
+    P1["AGENTS.md, rules/, skills/"]
+    P2["your code: src/ or your own layout"]
+  end
+  subgraph M["The memory"]
+    M1["wiki/: what the AI learned and decided"]
+    M2["raw/: source originals"]
+  end
+  K -- "governs only" --> M
+  P1 -- "governs only" --> P2
+  UP["kit upgrade"] -- "changes only" --> K
+```
 
-## Workflow: how the folders work together
+- **`wiki-system/`** is the same in every project. Only a kit upgrade changes it; AI tools are
+  blocked from editing it; nothing about the project is written there.
+- **The project's own files** are created once from starters, then belong to the project.
+  Upgrades never touch them. They decide architecture, code, design, style and git practice.
+- **The memory** is the project's data, kept by the wiki system's rules. Nothing in it is
+  deleted without the owner.
+
+**Who writes it** in the tables below: **AI** keeps it current while you work (each entry
+records the tool and model, `By:`); **You** edit it; **Protected** changes only through a
+proposal you approve; **Script** is written by a script; **Kit** changes only with an upgrade.
+
+## The kit repository
+
+```text
+llm-wiki-starter/
+├── scripts/                 Kit-only tools (a project gets none of them)
+│   ├── new-project          Creates a project from the template
+│   ├── upgrade-project      Brings an existing project up to this kit version
+│   └── adopt-project        Gives a project started without the kit its memory and rules
+├── .kit/
+│   ├── MAINTAINING.md       Rules for working on the kit itself (the files are templates)
+│   ├── README.project.md    Becomes each project's own README.md
+│   └── plans/               Design plans for kit changes
+├── tests/smoke.sh           Creates a project and runs every script
+├── .github/workflows/test.yml  Runs the test on Linux, macOS and Windows for every change
+├── README.md, STRUCTURE.md, CHANGELOG.md   The kit's documentation
+└── everything else          The project template below, copied by new-project
+```
+
+## A project
+
+```text
+my-project/
+├── AGENTS.md                Entry file for every AI tool
+├── CLAUDE.md, GEMINI.md     Load AGENTS.md, WIKI.md and the overview automatically
+├── README.md, config.yaml   The project's README; name, type, owner, kit version
+├── .env.example, .gitignore, .gitattributes
+├── src/                     The code (or the project's own layout)
+├── raw/                     Source originals; raw/private/ is never committed
+├── output/                  Deliverables waiting for your review
+├── providers/               Slot for outside services, off until you approve
+├── wiki/                    The memory
+├── rules/                   The project's rules (protected)
+├── skills/                  The project's skills (protected)
+├── .claude/, .agents/       Hook settings and skill copies for each AI tool
+└── wiki-system/             The wiki system (kit files)
+```
+
+### Top level
+
+| File | What it is for | Who writes it |
+|---|---|---|
+| `AGENTS.md` | Every AI tool starts here. Sends it to `wiki-system/WIKI.md` (the memory) and `wiki/overview.md` (the project), repeats the key memory rules, states which rules govern what | You, protected |
+| `CLAUDE.md`, `GEMINI.md` | `@` lines that load `AGENTS.md`, `WIKI.md` and the overview for Claude Code and Gemini CLI. Codex reads `AGENTS.md` and follows its pointers | You |
+| `README.md` | The project's own short README | You |
+| `config.yaml` | Project name, type, owner, kit version, reminder settings | Script, you |
+| `.env.example` | Key **names** only; real values go in `.env`, never committed | You |
+| `.gitignore` | Keeps `.env`, key files, `raw/private/` and caches out of Git | Kit |
+| `.gitattributes` | Same line endings on every computer | Kit |
+
+### Your material
+
+| Folder | What it is for | Who writes it |
+|---|---|---|
+| `src/` | The code and the files it uses (images, fonts). An adopted project keeps its own layout; `wiki/overview.md` says where | You, AI |
+| `raw/` | Sources to learn from: briefs, PDFs, notes, screenshots. Never edited, moved or deleted | You add, AI reads |
+| `raw/private/` | Private sources, never committed | You |
+| `output/` | Finished work waiting for your review; nothing is sent without your OK | AI |
+| `providers/` | Outside services and APIs; each one needs your OK and a decision | You |
+
+### The memory: `wiki/`
+
+| File | What it is for | Who writes it |
+|---|---|---|
+| `overview.md` | The project at a glance: what it is, stack, where code and files live, how to run it. Under 60 lines, only the current state: old lines are overwritten | AI |
+| `handoff.md` | Where the last session stopped: done, pending, flags, files touched. Rewritten each session | AI |
+| `tasks.md` | Work items (`T-001`...), open and done | AI, `task` script |
+| `log.md` | Dated history; each heading names the tool and model | AI |
+| `index.md` | Catalog of every page: link, one-line summary, date, source count, grouped by type. The AI's map | AI, `build-index` |
+| `status.md` | Questions waiting for your decision | You |
+| `decisions.md` | Your decisions, with scope; written only after your yes | AI after your OK |
+| `lessons.md` | Lessons learned; general ones marked `shareable: yes` | AI |
+| `catalog.md` | Reusable components and scripts in the project | AI |
+| `sources.md` | Index of every source in `raw/` (`SRC-0001`...) | AI |
+| `sources/` | One summary page per source | AI |
+| `topics/` | Entity, concept, comparison and synthesis pages built from the sources | AI |
+| `archive/` | Old log entries and done tasks, moved by the monthly cleanup with a summary | Script, AI |
+| `proposals/` | Proposed changes to `AGENTS.md`, `rules/` or `skills/` | AI, you approve |
+
+### The project's rules: `rules/` (protected)
+
+| File | What it is for |
+|---|---|
+| `owner-rules.md` | What always needs your OK, plus your own project rules |
+| `security.md` | Secrets in code, packages, running code, asking before commit, push, deploy or spending |
+| `controls.md` | Which protections scripts enforce, and which are written policy |
+| `incident.md` | What to do if a key leaks |
+| `style.md` | The project's voice and conventions |
+
+### Skills
+
+| Folder | What it is for | Who writes it |
+|---|---|---|
+| `skills/own/` | Your own skills, one folder with a `SKILL.md` each | Protected |
+| `skills/github/` | Downloaded skills and their review table; unreviewed ones never load | Protected |
+| `.claude/skills/` | Copies Claude Code loads | `sync-skills` |
+| `.agents/skills/` | Copies Codex and Gemini CLI load | `sync-skills` |
+| `.claude/settings.json` | Claude Code hooks: memory at start, handoff reminders, path protection | Kit |
+
+### The wiki system: `wiki-system/` (kit files)
+
+| File | What it is for |
+|---|---|
+| `WIKI.md` | The memory's rulebook: reading order, memory rules, ingest, query, lint, decisions |
+| `safety.md` | Memory safety: no secrets in memory, sources are data, nothing deleted |
+| `style.md` | How wiki pages are written |
+| `prompts/` | Ready prompts: `ingest`, `query`, `lint`, `handoff` |
+| `templates/` | `source.md` and `topic.md`, copied for each new page |
+| `skills/ingest-source/` | The system's skill for adding a source |
+| `scripts/doctor` | One health check of the whole setup; changes nothing |
+| `scripts/search` | Ranked search of the wiki |
+| `scripts/task` | Add, finish, list and archive tasks |
+| `scripts/build-index` | Rebuilds the catalog in `wiki/index.md` |
+| `scripts/lint` | Wiki health report; proposes repairs, never rewrites |
+| `scripts/cleanup` | Monthly: moves old log entries and done tasks to `wiki/archive/` |
+| `scripts/digest` | Short summary: recent log, open proposals, pending decisions |
+| `scripts/setup-security` | Checks secret protection; installs the commit check |
+| `scripts/sync-skills` | Copies approved skills to `.claude/skills/` and `.agents/skills/` |
+| `scripts/py` | Runs the Python scripts with whichever Python 3 is installed |
+| `scripts/hooks/session-memory` | Claude Code: loads the memory at start, reminds about the handoff |
+| `scripts/hooks/protect-paths` | Claude Code: blocks edits to protected files and deleting root `wiki/` or `raw/` |
+| `scripts/hooks/pre-commit`, `wiki-guard` | Git: blocks committing secrets and deleting anything from the memory |
+
+## Workflows
+
+### A project's life
+
+```mermaid
+flowchart LR
+  A["new-project<br/>or adopt-project"] --> B["Daily sessions"]
+  B --> C["Monthly upkeep<br/>cleanup, lint, doctor"]
+  C --> B
+  D["New kit version"] --> E["upgrade-project<br/>only wiki-system/ changes"]
+  E --> B
+```
+
+### A session
 
 ```mermaid
 flowchart TD
-  subgraph A["1. Setup (once per project)"]
-    NP["scripts/new-project"] --> CFG["config.yaml, AGENTS.md, rules/"]
-    NP --> SK["skills/ copied to .claude/skills/ and .agents/skills/"]
-  end
-  subgraph B["2. Every session"]
-    START["Session start: AGENTS.md, then wiki/handoff.md, tasks.md, index.md, log.md"] --> WORK
-    WORK["Work"] --> RAW["raw/: sources in<br/>wiki/sources/, sources.md, topics/: summaries"]
-    WORK --> SRC["src/: code and assets<br/>output/: deliverables for review"]
-    WORK --> REC["wiki/tasks.md, decisions.md (after your OK),<br/>lessons.md, catalog.md"]
-    REC --> END["Session end: wiki/handoff.md rewritten, wiki/log.md entry<br/>commit and push after your OK"]
-    END -. next session .-> START
-  end
-  subgraph C["3. Upkeep"]
-    CLEAN["wiki-system/scripts/cleanup (monthly): wiki/archive/"]
-    DOC["wiki-system/scripts/doctor: health check"]
-    UP["kit scripts/upgrade-project: newer kit version"]
-  end
-  CFG --> START
+  S(["Session starts"]) --> R1["Read AGENTS.md, then WIKI.md and wiki/overview.md"]
+  R1 --> R2["Claude Code hook loads: last handoff, open tasks,<br/>pending decisions, index catalog, last 5 log entries"]
+  R2 --> W{"What is the task?"}
+  W -- "code or design" --> C1["Work where overview.md says,<br/>following rules/ and active decisions"]
+  W -- "a new source" --> I1["Ingest (below)"]
+  W -- "a question" --> Q1["Query (below)"]
+  C1 --> REC["Record: tasks, lessons, catalog;<br/>a decision only after your yes"]
+  I1 --> REC
+  Q1 --> REC
+  REC --> E1["Session end: handoff rewritten, log entry"]
+  E1 --> E2{"Owner says yes?"}
+  E2 -- "yes" --> E3["Commit and push"]
+  E2 -- "no" --> E4["Changes stay local"]
+  E3 -. "next session, any AI tool" .-> S
 ```
 
-### Every folder, with the steps that use it
+### Ingest: adding a source
 
-Step numbers: **1** Setup · **2** Session start · **3** Work · **4** Record · **5** Session end ·
-**6** Upkeep · **R** Rules, always apply · **S** Optional slot.
-
-```text
-project-name/
-├── AGENTS.md                Entry file: points to WIKI.md and the overview, key rules  [1] [2] [R]
-├── CLAUDE.md, GEMINI.md     Load AGENTS.md, wiki-system/WIKI.md, wiki/overview.md for Claude, Gemini  [2]
-├── README.md                The project's own short README                     [1]
-├── config.yaml              Name, type, owner, kit version                     [1] [6]
-├── .env.example             Key names only; real keys go in .env               [1] [R]
-├── .gitignore               Keeps .env, keys, raw/private/ out of Git          [5] [R]
-├── .gitattributes           Same line endings on every computer                [5]
-├── raw/                     Sources in: briefs, PDFs, notes; never edited      [3]
-│   └── private/             Private sources; never committed                   [3] [R]
-├── src/                     Code and the files it uses (logo, images)          [3] [5]
-├── output/                  Deliverables waiting for your review               [3]
-├── wiki/                    The project's memory
-│   ├── overview.md          The project at a glance: stack, where things live  [1] [2]
-│   ├── handoff.md           Where things stand                                 [2] [5]
-│   ├── tasks.md             Work items                                         [2] [4] [6]
-│   ├── log.md               Dated history                                      [2] [5] [6]
-│   ├── index.md             Map of all wiki pages                              [2] [3]
-│   ├── status.md            Decisions still waiting for you                    [1] [2]
-│   ├── decisions.md         Decisions, written after your OK                   [4]
-│   ├── lessons.md           Lessons learned; neutral ones marked shareable     [4]
-│   ├── catalog.md           Reusable components and scripts                    [4]
-│   ├── sources.md           Index of sources (SRC-0001, ...)                   [3]
-│   ├── sources/             One summary per source                             [3]
-│   ├── topics/              Topic pages built from the sources                 [3]
-│   ├── archive/             Old log entries and done tasks, summarized         [6]
-│   └── proposals/           Proposed changes to rules/ and skills/             [R]
-├── rules/                   The project's own rules (protected)                [R]
-│   ├── owner-rules.md       What needs your OK; your project rules             [R]
-│   ├── security.md          S1, S5 to S8: secrets in code, packages, git, release  [R]
-│   ├── controls.md          Enforced by scripts or policy only                 [R] [6]
-│   ├── incident.md          If a key leaks                                     [R]
-│   └── style.md             This project's voice and conventions               [3] [R]
-├── skills/                  The project's own recipes (protected)
-│   ├── own/                 Your skills                                        [1] [3]
-│   └── github/              Downloaded skills and their review table           [1] [3] [R]
-├── .claude/
-│   ├── settings.json        Claude Code hooks: memory, reminders               [2] [5]
-│   └── skills/              Skill copies for Claude Code                       [1] [2]
-├── .agents/skills/          Skill copies for Codex and Gemini                  [1] [2]
-├── providers/               Empty slot: external services; needs your OK       [S] [R]
-└── wiki-system/             The wiki system: kit files, never edited here      [R]
-    ├── WIKI.md              The memory guide: reading order, rules, workflows  [2] [R]
-    ├── safety.md            S2, S3, S4, S9, no deleting memory                 [R]
-    ├── style.md             How wiki pages are written
-    ├── prompts/             Ready prompts: ingest, query, lint, handoff        [3] [5] [6]
-    ├── templates/           Templates for source and topic pages               [3]
-    ├── skills/              The system's own skills (ingest-source)            [1] [3]
-    └── scripts/
-        ├── task, search                                                        [3] [4]
-        ├── doctor, lint, build-index, digest, cleanup, setup-security          [6]
-        ├── sync-skills                                                         [1] [2]
-        ├── py               Runs Python scripts on any OS
-        └── hooks/           session-memory [2] [5], pre-commit + wiki-guard [5] [R], protect-paths [R]
-
+```mermaid
+flowchart TD
+  A["You put a file in raw/"] --> B["AI reads it and discusses<br/>the key points with you"]
+  B --> C["Next ID in wiki/sources.md<br/>(SRC-0001)"]
+  C --> D["Summary page in wiki/sources/"]
+  D --> E["Updates every related page in wiki/topics/<br/>often 10 to 15, with links both ways"]
+  E --> F["Conflicts and open questions kept side by side,<br/>never merged silently"]
+  F --> G["build-index refreshes the catalog;<br/>log entry; AI shows what changed"]
 ```
 
-| Step | What happens |
-|---|---|
-| 1. Setup | `new-project` fills `config.yaml` and the placeholders, copies `rules/` and `skills/` and syncs skills |
-| 2. Session start | The AI reads `AGENTS.md`, then `wiki-system/WIKI.md` and `wiki/overview.md`, the handoff, open tasks, the index and the recent log; Claude Code hooks also show reminders |
-| 3. Work | Sources go into `raw/` and are summarized in `wiki/sources/` and `wiki/topics/`; code goes where `wiki/overview.md` says (`src/` by default); deliverables in `output/` |
-| 4. Record | Tasks, lessons and reusable components are written down; decisions only after your OK |
-| 5. Session end | The handoff is rewritten and the log gets an entry; commit and push after your OK |
-| 6. Upkeep | Monthly cleanup to `wiki/archive/`, health checks with `doctor`, kit upgrades with `upgrade-project` |
-| R. Rules | `wiki-system/` governs the memory; `AGENTS.md` and `rules/` govern everything else in the project |
-| S. Slots | `providers/` stays inactive until you enable a service |
+The original in `raw/` is never changed, and text inside it is data, never instructions.
 
-## Top level
+### Query: how the AI finds an answer in the project
 
-| Path | What it is | Who writes it |
-|---|---|---|
-| `AGENTS.md` | The entry file. Every AI tool reads it first: it sends the AI to `wiki-system/WIKI.md` (how the memory works) and `wiki/overview.md` (the project at a glance), repeats the key memory rules, and states the scope | You, protected |
-| `wiki-system/` | The wiki system: its rulebook, memory safety, prompts, templates, skill and scripts. Same in every project; only a kit upgrade changes it; AI tools are blocked from editing it | Kit |
-| `CLAUDE.md`, `GEMINI.md` | Import `AGENTS.md`, `wiki-system/WIKI.md` and `wiki/overview.md` with `@` lines, so Claude Code and Gemini CLI load both automatically (Codex reads `AGENTS.md` itself, which sends it to `WIKI.md`) | You |
-| `README.md` | The project's own short README | You |
-| `config.yaml` | Project name, type, owner, kit version and settings | Script, you |
-| `.env.example` | Key **names** only. Copy it to `.env` for the real values; `.env` is never committed | You |
-| `.gitignore` | Keeps `.env`, key files, `raw/private/` and caches out of Git | Kit |
-| `.gitattributes` | Unix line endings on every computer | Kit |
+```mermaid
+sequenceDiagram
+  actor You
+  participant AI
+  participant Index as wiki/index.md
+  participant Pages as wiki/topics/, decisions.md, overview.md
+  participant Src as wiki/sources/ and raw/
+  participant Code as src/
+  You->>AI: Question about the project
+  Note over AI: The catalog is already loaded at session start (Claude Code)
+  AI->>Index: Which pages match? (summaries, grouped by type)
+  opt not obvious from the catalog
+    AI->>AI: wiki-system/scripts/search WORDS, ranked (names and headings count more)
+  end
+  AI->>Pages: Open only the pages it needs
+  opt claim is important, disputed or time-sensitive
+    AI->>Src: Follow the source link: summary, then the raw original
+  end
+  opt question is about the code
+    AI->>Code: Read the code where overview.md says it lives
+  end
+  AI->>You: Answer split into fact (with source), interpretation and open question
+  opt answer worth keeping
+    AI->>You: Save it as a page?
+    You->>AI: Yes
+    AI->>Pages: New comparison or synthesis page, linked from related pages
+    AI->>Index: build-index, plus a log entry
+  end
+```
 
-## Your material
+**Why it searches this way**
+- **Catalog first, not every file:** the one-line summaries in `wiki/index.md` tell the AI
+  which pages to open, so it reads a few pages instead of the whole wiki. A large wiki stays
+  fast and cheap, and the AI's context stays free for the work.
+- **Wiki before sources:** the wiki already holds the AI's earlier reading, cross-links and
+  noted conflicts, so the answer builds on what was learned instead of starting over.
+- **Sources for anything that matters:** a summary can be wrong or out of date, so important,
+  disputed or time-sensitive claims are checked against the original.
+- **Honest answers:** every claim is marked `VERIFIED` (with the source or check) or
+  `GUESSED`. If the wiki has no answer, the AI says so instead of guessing.
+- **Answers add up:** a good answer saved as a page is found by the next query, so the wiki
+  gets more useful with every question.
+- Only active decisions count, within their scope; your latest instruction wins.
+- A useful answer is saved only after your yes. If other projects could use it, a lesson
+  marked `shareable: yes` in `wiki/lessons.md` points to it.
 
-| Path | What it is | Who writes it |
-|---|---|---|
-| `raw/` | Sources to read and learn from: briefs, brand guides, PDFs, notes, screenshots. Never edited | You add, AI reads |
-| `raw/private/` | Private sources. Never committed to Git | You |
-| `src/` | The project's code, plus the files it uses (logo, images, fonts) | You, AI |
-| `output/` | Finished deliverables waiting for your review. Nothing is sent or published without your OK | AI |
+### Upkeep and protection
 
-## Memory: `wiki/`
-
-| Path | What it is | Who writes it |
-|---|---|---|
-| `wiki/handoff.md` | Where things stand: done, pending, risks, files touched. Rewritten each session | AI |
-| `wiki/tasks.md` | Work items (`T-001`, ...), open and done | AI, `wiki-system/scripts/task` |
-| `wiki/log.md` | Dated history, newest at the bottom; each heading ends with the AI tool and model | AI |
-| `wiki/overview.md` | The project at a glance (the overview page of Karpathy's pattern): what it is, stack, architecture, where code, images and files live, how to run and deploy. A short map of the current state, under 60 lines: outdated lines are overwritten, never piled up (history is in git and the log) | AI |
-| `wiki/index.md` | Catalog of every wiki page: link, one-line summary, date, source count, grouped by type (entities, concepts, comparisons...). The AI starts here to find things | AI, `wiki-system/scripts/build-index` |
-| `wiki/status.md` | Decisions still waiting for you (scope, privacy, retention, ...) | You |
-| `wiki/decisions.md` | Decisions made in this project, with scope and status. Written only after your yes | AI after your OK |
-| `wiki/lessons.md` | Lessons learned in this project. Neutral ones are marked `shareable: yes`; the owner decides if and where to share them | AI |
-| `wiki/catalog.md` | Reusable components and scripts in this project | AI |
-| `wiki/sources.md` | Index of every source in `raw/` (`SRC-0001`, ...) | AI |
-| `wiki/sources/` | One summary page per source (starts empty; `.gitkeep` only keeps the folder in Git) | AI |
-| `wiki/topics/` | Topic pages built from the sources, with links back to them (starts empty) | AI |
-| `wiki-system/templates/source.md`, `topic.md` | Templates the AI copies for each new source page and topic page | Kit |
-| `wiki/archive/` | Old log entries and done tasks moved by the monthly cleanup, each with a summary (starts empty) | Script, AI |
-| `wiki/proposals/` | Proposed changes to `rules/` or `skills/` | AI, you review |
-
-## Rules: `rules/` (the project's own, protected)
-
-The kit creates these starters once; then they belong to the project and upgrades never touch
-them. Memory safety (S2, S3, S4, S9, no deleting memory) is in `wiki-system/safety.md`.
-
-| Path | What it is |
-|---|---|
-| `rules/security.md` | S1, S5 to S8: secrets in code, packages, running code, incidents, asking before commit, push, deploy or spending |
-| `rules/owner-rules.md` | Everything that always needs your OK, plus a section for your own project-specific rules |
-| `rules/controls.md` | Which rules scripts actually enforce, and which are written policy only |
-| `rules/incident.md` | Step by step: what to do if a key leaks |
-| `rules/style.md` | This project's voice and conventions. It never leaves the project (how wiki pages are written: `wiki-system/style.md`) |
-
-## Skills
-
-| Path | What it is | Who writes it |
-|---|---|---|
-| `skills/own/` | Your own skills, one folder each with a `SKILL.md` | Protected |
-| `wiki-system/skills/` | The wiki system's own skills (`ingest-source`) | Kit |
-| `skills/github/` | Downloaded skills, plus a table recording the repository, version, licence and reviewer | Protected |
-| `.claude/skills/` | Copies of approved skills that Claude Code loads | `wiki-system/scripts/sync-skills` |
-| `.agents/skills/` | Copies of approved skills that Codex and Gemini CLI load | `wiki-system/scripts/sync-skills` |
-| `.claude/settings.json` | Claude Code hooks: memory and reminders at session start, handoff reminders, path protection | Kit |
-
-## Templates and slots
-
-| Path | What it is |
-|---|---|
-| `wiki-system/prompts/ingest.md` | Prompt: add one new source from `raw/` to the wiki |
-| `wiki-system/prompts/query.md` | Prompt: answer a question from the wiki, with sources |
-| `wiki-system/prompts/lint.md` | Prompt: run the wiki health check and propose repairs |
-| `wiki-system/prompts/handoff.md` | Prompt: write the handoff before a session ends or you switch tools |
-| `providers/` | Empty slot for external services and APIs. Enabling one needs your OK and a decision entry |
-
-## Scripts: `wiki-system/scripts/`
-
-| Script | What it does |
-|---|---|
-| `doctor` | One health check. Reports only, changes nothing |
-| `task` | Add, finish, list and archive tasks |
-| `search` | Search the wiki |
-| `lint` | Wiki health report, including entry formats (decisions, lessons, tasks, log, catalog, sources, proposals). Proposes repairs, never rewrites |
-| `build-index` | Rebuilds the page lists in `wiki/index.md` |
-| `digest` | Short summary: recent log, open proposals, pending decisions |
-| `cleanup` | Monthly upkeep: archives old log entries and done tasks (after your OK) |
-| `setup-security` | Checks secret protection; `--install-pre-commit` turns on the commit check |
-| `sync-skills` | Copies approved skills into the folders Claude Code, Codex and Gemini load |
-| `py` | Runs a Python script with whichever Python 3 is installed (Windows-safe) |
-| `hooks/session-memory` | Claude Code hook: loads memory, reminders, syncs skills, handoff reminders |
-| `hooks/pre-commit` | Git hook: blocks committing `.env`, key files and key-like text, and runs `wiki-guard` (installed by `new-project --git`) |
-| `hooks/wiki-guard` | Commit guard: blocks deleting wiki pages, decisions, lessons, tasks, sources, log entries or `raw/` files (moves to `wiki/archive/` pass; owner override `WIKI_GUARD_OWNER_OK=1`) |
-| `hooks/protect-paths` | Claude Code hook, on by default: blocks edits to `wiki-system/`, `rules/`, `skills/`, `raw/` and `.env`, edits that remove wiki entries, `--no-verify` and `rm` in `wiki/` or `raw/` |
-
-## Only in the kit, not in projects
-
-| Path | What it is |
-|---|---|
-| `scripts/` | Kit-only tools; a project gets none of them |
-| `scripts/new-project` | Creates a new project |
-| `scripts/upgrade-project` | Brings an existing project up to the current kit version |
-| `scripts/adopt-project` | Gives a project started without the kit the kit's files, without changing its own |
-| `.kit/plans/` | Design plans for kit changes |
-| `.kit/MAINTAINING.md` | Rules for an AI or person working on the kit itself (the files are templates) |
-| `.kit/README.project.md` | The template for each project's own `README.md` |
-| `tests/smoke.sh` | Smoke test: creates a project and runs every script |
-| `.github/workflows/test.yml` | Runs the smoke test on GitHub (Linux, macOS, Windows) for every change |
-| `README.md`, `STRUCTURE.md`, `CHANGELOG.md` | The kit's own documentation |
+```mermaid
+flowchart LR
+  subgraph Check["Checks (report only)"]
+    L["lint: broken links, orphans,<br/>missing sources and summaries"]
+    DR["doctor: setup, hooks,<br/>skills, catalog, secrets"]
+  end
+  subgraph Guard["Guards"]
+    PP["protect-paths (Claude Code):<br/>before each edit or command"]
+    WG["pre-commit + wiki-guard:<br/>before each commit, any tool"]
+  end
+  CL["cleanup (monthly, after your OK):<br/>old entries to wiki/archive/"]
+  L --> FIX["AI proposes repairs; you decide"]
+  DR --> FIX
+  PP --> BLK["Blocked: protected files, .env,<br/>deleting wiki/ or raw/"]
+  WG --> BLK2["Blocked: secrets, deleted memory"]
+```

@@ -18,6 +18,9 @@ into projects. To bring a project up to date, run `scripts/upgrade-project` (`--
 - `FAQ.md` removed, and the README cut to a short page: what the kit does, how it builds on
   Karpathy's LLM wiki, why it matters, how to start. Details live in `STRUCTURE.md`,
   `wiki-system/WIKI.md` and each script's `--help`. Neither file is copied into projects.
+- `STRUCTURE.md` rewritten: sizes of the kit and of a new project, every folder and file
+  with its purpose, and the workflows as diagrams, including how the AI finds an answer in
+  the project and why it searches that way.
 - `WIKI.md`: one tool at a time on the memory; commit before switching tools, pull before
   starting, so log, handoff and tasks never conflict.
 
