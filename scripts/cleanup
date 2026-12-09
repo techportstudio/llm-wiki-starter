@@ -26,7 +26,7 @@ echo; echo "== Index =="; scripts/py scripts/build-index $APPLY
 if [ -z "$APPLY" ]; then
   echo; echo "Report only. Re-run with --apply after owner review."
 else
-  printf '\n## [%s] lint | Monthly cleanup\n- Ran scripts/cleanup --apply: old log entries and done tasks moved to wiki/archive/.\n' \
+  printf '\n## [%s] lint | Monthly cleanup | scripts/cleanup\n- Ran scripts/cleanup --apply: old log entries and done tasks moved to wiki/archive/.\n' \
     "$(date +%Y-%m-%d)" >> wiki/log.md
   if grep -lq '^_Summary pending:' wiki/archive/*.md 2>/dev/null; then
     echo; echo "Next: summarize the archive files marked '_Summary pending' (3-5 lines each)."

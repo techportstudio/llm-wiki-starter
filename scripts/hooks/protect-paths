@@ -1,37 +1,86 @@
 #!/usr/bin/env python3
-"""Example agent hook: blocks edits to protected paths.
+"""Claude Code PreToolUse hook: keeps agents from changing protected files or deleting memory.
 
-Designed for Claude Code PreToolUse hooks (reads the tool call as JSON on stdin,
-exit code 2 blocks the call and shows stderr to the agent). NOT active until the
-owner installs it (see examples/claude-settings.example.json) and tests it.
-Check the hook input format against current Claude Code docs before relying on it.
+On by default in .claude/settings.json (since kit 0.5.1). Reads the tool call as JSON on
+stdin; exit code 2 blocks the call and shows the message to the agent. Blocks:
+  - edits to rules/, skills/, .env, and to existing files in raw/ (new raw/ files are fine);
+  - edits of wiki pages that remove an entry: a decision (## D-0001), lesson (## L-0001),
+    task (T-001), source row (| SRC-0001) or log heading (## [YYYY-MM-DD] ...);
+  - shell commands that skip or override the commit guard (--no-verify,
+    WIKI_GUARD_OWNER_OK) or delete files in wiki/ or raw/ (rm, git rm).
+Other tools (Codex, Gemini) have no such hook; the pre-commit guard covers them at commit.
 """
 import json
 import os
+import re
 import sys
 
-PROTECTED = ("rules/", "skills/", "raw/", ".env")
+PROTECTED = ("rules/", "skills/", "raw/")
+KEYS = [re.compile(p, re.M) for p in (r"^## (D-\d+)\b", r"^## (L-\d+)\b", r"^- \[[ x]\] (T-\d+)\b",
+                                       r"^\|\s*(SRC-\d+)\s*\|", r"^(## \[\d{4}-\d{2}-\d{2}\] .*?)\s*$")]
+
+
+def keys(text):
+    out = set()
+    for pat in KEYS:
+        out.update(m.group(1) for m in pat.finditer(text or ""))
+    return out
+
+
+def block(msg):
+    print("Blocked: " + msg, file=sys.stderr)
+    sys.exit(2)
+
 
 try:
     data = json.load(sys.stdin)
 except Exception:
     sys.exit(0)
 
-tool_input = data.get("tool_input") or {}
-path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-if not path:
+tool = data.get("tool_name") or ""
+ti = data.get("tool_input") or {}
+root = os.path.abspath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+
+if tool == "Bash":
+    cmd = ti.get("command") or ""
+    if "--no-verify" in cmd or re.search(r"git\s+commit\b[^;&|]*\s-n\b", cmd):
+        block("skipping git hooks (--no-verify) is not allowed. Ask the owner.")
+    if "WIKI_GUARD_OWNER_OK" in cmd:
+        block("WIKI_GUARD_OWNER_OK is for the owner only. Ask the owner to run the commit.")
+    if re.search(r"(^|[;&|]\s*)(sudo\s+)?(git\s+rm|rm)\b[^;&|]*(^|\s|/)(wiki|raw)/", cmd):
+        block("deleting files in wiki/ or raw/ is not allowed. Ask the owner.")
     sys.exit(0)
 
-root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-rel = os.path.relpath(os.path.abspath(path), os.path.abspath(root)).replace(os.sep, "/")
+path = ti.get("file_path") or ti.get("notebook_path") or ""
+if not path:
+    sys.exit(0)
+rel = os.path.relpath(os.path.abspath(path), root).replace(os.sep, "/")
 
-# raw/README.md and raw/private/.gitkeep may be maintained by the owner, not agents.
-env_file = rel == ".env" or (rel.startswith(".env.") and rel != ".env.example")
-if env_file or any(rel == p.rstrip("/") or rel.startswith(p) for p in PROTECTED if p != ".env"):
-    if rel.startswith("raw/") and data.get("tool_name") == "Write" and not os.path.exists(path):
-        # Adding a brand-new file to raw/ is allowed; changing an existing one is not.
+if rel == ".env" or (rel.startswith(".env.") and rel != ".env.example"):
+    block(f"{rel} holds secrets and is protected.")
+if any(rel.startswith(p) for p in PROTECTED):
+    if rel.startswith("raw/") and tool == "Write" and not os.path.exists(path):
+        sys.exit(0)   # adding a brand-new source to raw/ is allowed; changing one is not
+    block(f"{rel} is protected. Write a proposal in wiki/proposals/ and ask the owner.")
+
+if rel.startswith("wiki/") and rel.endswith(".md") and not rel.startswith("wiki/_templates/"):
+    if tool == "Write" and os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                old, new = f.read(), ti.get("content") or ""
+        except OSError:
+            sys.exit(0)
+    elif tool == "Edit":
+        old, new = ti.get("old_string") or "", ti.get("new_string") or ""
+    elif tool == "MultiEdit":
+        edits = ti.get("edits") or []
+        old = "\n".join(e.get("old_string") or "" for e in edits)
+        new = "\n".join(e.get("new_string") or "" for e in edits)
+    else:
         sys.exit(0)
-    print(f"Blocked: {rel} is protected. Write a proposal in wiki/proposals/ "
-          "and ask the owner.", file=sys.stderr)
-    sys.exit(2)
+    gone = sorted(keys(old) - keys(new))
+    if gone:
+        block(f"this edit would remove entries from {rel}: {', '.join(gone[:5])}. Entries are never "
+              "deleted: mark decisions superseded or add a 'Changed:' line. Old entries move to "
+              "wiki/archive/ only through scripts/cleanup, after the owner agrees.")
 sys.exit(0)

@@ -110,6 +110,18 @@ It reads `AGENTS.md`, the handoff, the tasks and `wiki/index.md`, then only the 
 **Can something get lost?**
 Only what was never written down. Say "record this" for anything important.
 
+**Can the AI delete what is in the wiki?**
+No. The commit check blocks any commit that deletes a wiki page, decision, lesson, task,
+source or log entry, or changes a file in `raw/`, whichever AI tool makes it. In Claude Code
+the edit is blocked even before that. Old entries are only moved to `wiki/archive/` by
+`scripts/cleanup`, after your OK. If you really want something deleted, you commit it
+yourself with `WIKI_GUARD_OWNER_OK=1 git commit`.
+
+**I use Claude, Codex and Gemini on one project. Can I see which one did what?**
+Yes. Every entry says who wrote it (`By: Codex (gpt-5), 2026-12-09`), changes add a
+`Changed:` line, log headings end with the tool, and commits carry an `AI-Tool:` line.
+Each AI writes its own name, so treat it as a statement; Git history is the check.
+
 **Why don't I get reminders in Codex or Gemini?**
 The automatic reminders run only in Claude Code. In other tools, run `scripts/doctor`.
 

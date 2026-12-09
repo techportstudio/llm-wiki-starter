@@ -150,18 +150,36 @@ def field(body, name):
 
 
 def table_rows(text):
-    """Cells of Markdown table rows after the header separator, comments removed."""
-    rows, seen_sep = [], False
+    """(header cells, [row cells]) of the first Markdown table, comments removed."""
+    header, rows, seen_sep, prev = [], [], False, None
     for line in re.sub(r"(?s)<!--.*?-->", "", text).splitlines():
         if not line.startswith("|"):
-            seen_sep = False
+            if seen_sep:
+                break
+            prev = None
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
-            seen_sep = True
+        if not seen_sep and prev is not None and all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
+            header, seen_sep = [h.lower() for h in prev], True
         elif seen_sep:
             rows.append(cells)
-    return rows
+        prev = cells
+    return header, rows
+
+
+def col(header, row, name):
+    """Cell of a row by header name ('' if the column or cell is missing)."""
+    for i, h in enumerate(header):
+        if h.startswith(name):
+            return row[i] if i < len(row) else ""
+    return None
+
+
+def no_by(warns, where, ids):
+    if ids:
+        shown = ", ".join(ids[:8]) + (f" (+{len(ids) - 8} more)" if len(ids) > 8 else "")
+        warns.append(f"{where}: no 'By' (which AI tool and model wrote it) for: {shown}. "
+                     "Write 'By: unknown' for older entries; never guess.")
 
 
 def entry_checks(warns):
@@ -190,6 +208,7 @@ def entry_checks(warns):
             warns.append(f"{where}: scope '{sc}' is not 'whole project' or 'specific'")
     for d in sorted({d for d in ids if ids.count(d) > 1}):
         warns.append(f"wiki/decisions.md: {d} used more than once")
+    no_by(warns, "wiki/decisions.md", [d for d, _, b in ds if not field(b, "By")])
 
     # 2. Lessons
     ls = blocks(page("lessons.md"), "L")
@@ -209,9 +228,10 @@ def entry_checks(warns):
             warns.append(f"{where}: no title after '|'")
     for l in sorted({l for l in lids if lids.count(l) > 1}):
         warns.append(f"wiki/lessons.md: {l} used more than once")
+    no_by(warns, "wiki/lessons.md", [l for l, _, b in ls if not field(b, "By")])
 
     # 3. Tasks
-    tids = []
+    tids, task_no_by = [], []
     for line in page("tasks.md").splitlines():
         if re.match(r"^\s*- \[", line):
             m = re.match(r"^- \[( |x)\] (T-\d{3,}) \S", line)
@@ -219,36 +239,55 @@ def entry_checks(warns):
                 warns.append(f"wiki/tasks.md: not in '- [ ] T-001 text' format: {line.strip()[:60]}")
             else:
                 tids.append(m.group(2))
+                if not re.search(r"\(added \d{4}-\d{2}-\d{2} by [^)]", line) and "by unknown" not in line:
+                    task_no_by.append(m.group(2))
     for t in sorted({t for t in tids if tids.count(t) > 1}):
         warns.append(f"wiki/tasks.md: {t} used more than once")
+    no_by(warns, "wiki/tasks.md", task_no_by)
 
     # 4. Log
+    log_no_by = []
     for line in page("log.md").splitlines():
+        if re.match(r"^## \[\d{4}-\d{2}-\d{2}\] ", line) and "{{" not in line and line.count(" | ") < 2:
+            log_no_by.append(line[3:15])
         if line.startswith("## ") and "{{" not in line and not re.match(
                 rf"^## \[\d{{4}}-\d{{2}}-\d{{2}}\] ({LOG_TYPES}) \| \S", line):
-            warns.append(f"wiki/log.md: heading not in '## [YYYY-MM-DD] <{LOG_TYPES}> | title' format: {line[:60]}")
+            warns.append(f"wiki/log.md: heading not in '## [YYYY-MM-DD] <{LOG_TYPES}> | title | tool (model)' format: {line[:60]}")
+    if log_no_by:
+        warns.append(f"wiki/log.md: {len(log_no_by)} heading(s) without '| <tool> (<model>)' at the end, "
+                     f"first {log_no_by[0]}. Older ones may stay as they are; never guess.")
 
     # 5. Catalog
-    for cells in table_rows(page("catalog.md")):
-        name = cells[0] if cells else "?"
-        if len(cells) < 5 or not all(cells[i] for i in (0, 1, 3)):
-            warns.append(f"wiki/catalog.md: '{name}' needs Name, Path and Dependencies")
-        elif "://" not in cells[1] and not (ROOT / cells[1].strip("`")).exists():
-            warns.append(f"wiki/catalog.md: '{name}' path not found: {cells[1]}")
+    header, rows = table_rows(page("catalog.md"))
+    cat_no_by = []
+    for cells in rows:
+        name, path, deps = (col(header, cells, n) or "" for n in ("name", "path", "dependencies"))
+        if not (name and path and deps):
+            warns.append(f"wiki/catalog.md: '{name or '?'}' needs Name, Path and Dependencies")
+        elif "://" not in path and not (ROOT / path.strip("`")).exists():
+            warns.append(f"wiki/catalog.md: '{name}' path not found: {path}")
+        if not col(header, cells, "by"):
+            cat_no_by.append(name or "?")
+    no_by(warns, "wiki/catalog.md", cat_no_by)
 
     # 6. Sources
-    sids = []
-    for cells in table_rows(page("sources.md")):
+    header, rows = table_rows(page("sources.md"))
+    sids, src_no_by = [], []
+    for cells in rows:
         sid = cells[0] if cells else "?"
         sids.append(sid)
         if not re.fullmatch(r"SRC-\d{4,}", sid):
             warns.append(f"wiki/sources.md: ID '{sid}' is not SRC-0001 style")
-        if len(cells) < 8 or not all(cells[i] for i in (1, 2, 5, 6)):
+        need = {n: col(header, cells, n) or "" for n in ("title", "origin", "captured", "raw path")}
+        if not all(need.values()):
             warns.append(f"wiki/sources.md: {sid} needs Title, Origin, Captured date and Raw path")
-        elif not DATE_RE.search(cells[5]):
+        elif not DATE_RE.search(need["captured"]):
             warns.append(f"wiki/sources.md: {sid} captured date is not YYYY-MM-DD")
+        if not col(header, cells, "by"):
+            src_no_by.append(sid)
     for x in sorted({x for x in sids if sids.count(x) > 1}):
         warns.append(f"wiki/sources.md: {x} used more than once")
+    no_by(warns, "wiki/sources.md", src_no_by)
 
     # 7. Proposals (older kits' upward drafts, which have a '- **Kind:**' field, are skipped)
     for f in sorted((WIKI / "proposals").glob("*.md")):
@@ -272,6 +311,7 @@ def full():
     else:
         errors.append("AGENTS.md is missing.")
 
+    page_no_by = []
     all_pages = list(pages())
     inbound = {p.resolve(): 0 for p in all_pages}
     titles = {}
@@ -287,6 +327,8 @@ def full():
         if p.parent == WIKI or p.parent.name in ("topics", "sources"):
             if "updated" not in fm:
                 warns.append(f"{r}: no 'updated' date in front matter.")
+        if p.parent.name in ("topics", "sources") and not fm.get("created_by"):
+            page_no_by.append(r)
         for target in LINK_RE.findall(body(t)):
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
@@ -332,6 +374,7 @@ def full():
             if rel(f) not in sources_index:
                 warns.append(f"{rel(f)}: not registered in wiki/sources.md (needs ingest).")
 
+    no_by(warns, "topic and source pages (front matter created_by)", page_no_by)
     entry_checks(warns)
 
     print(f"Wiki lint {TODAY}: {len(errors)} error(s), {len(warns)} warning(s)")

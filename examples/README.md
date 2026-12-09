@@ -1,11 +1,11 @@
 # Examples (inactive)
 
-Nothing in this folder is active. To try the Claude Code path-protection hook:
+Nothing in this folder is active. Put inactive configuration examples here.
 
-1. Owner approves (it changes agent behaviour).
-2. Copy `claude-settings.example.json` to `.claude/settings.json` (merge if one exists).
-3. Test: ask the agent to edit `rules/style.md`; the edit should be blocked.
-4. Only then mark the control as enforced in `rules/controls.md`, with date and result.
+The Claude Code path-protection hook used to live here as an example. Since kit 0.5.1 it is
+on by default in `.claude/settings.json` (`scripts/hooks/protect-paths`). To turn it off, remove
+the `PreToolUse` entry from that file (owner decision; record it in `wiki/decisions.md`).
 
-Other agent tools (Gemini CLI, Codex, etc.) have their own hook or permission
-systems; the kit does not ship configs for them yet.
+Other agent tools (Gemini CLI, Codex, etc.) have their own hook or permission systems; the kit
+does not ship configs for them. The commit guard (`scripts/hooks/pre-commit` with
+`scripts/hooks/wiki-guard`) covers every tool when it commits.

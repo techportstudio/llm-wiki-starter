@@ -4,6 +4,26 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.5.1 (2026-12-09)
+- **Nothing in the memory is deleted.** New `scripts/hooks/wiki-guard`, run by the pre-commit
+  check. It blocks a commit that deletes a wiki page, a decision (`D-`), lesson (`L-`), task
+  (`T-`), source row (`SRC-`) or log heading, or changes or deletes a file in `raw/`.
+  Moving entries (for example into `wiki/archive/` by `scripts/cleanup`) and changing their
+  text or status still work. Owner-only override: `WIKI_GUARD_OWNER_OK=1 git commit`.
+- **Path protection is on by default in Claude Code.** `.claude/settings.json` now runs
+  `scripts/hooks/protect-paths` before Edit, Write, MultiEdit and Bash. It blocks edits to
+  `rules/`, `skills/`, `.env` and existing `raw/` files, edits that remove wiki entries,
+  `--no-verify`, the owner override, and `rm` / `git rm` in `wiki/` or `raw/`.
+  `examples/claude-settings.example.json` was removed.
+- **Who did what.** AGENTS.md rule 12: each entry the AI adds says
+  `By: <tool> (<model>), YYYY-MM-DD`, and a change adds a `Changed:` line instead of
+  overwriting. Log headings end with `| <tool> (<model>)`, commits with `AI-Tool:`. Templates
+  updated: decisions, lessons, tasks, log, catalog and sources (new By column), source and
+  topic pages (`created_by`, `updated_by`), handoff. `scripts/task add|done --by "Tool (model)"`
+  (or `$LLM_WIKI_AGENT`). `scripts/cleanup`, `upgrade-project` and `new-project` sign their log
+  entries. `scripts/lint` warns about entries without `By`; write `By: unknown` for older
+  ones, never guess.
+
 ## 0.5.0 (2026-12-09)
 - **Self-contained projects.** The kit no longer links projects to an outside knowledge base.
   Removed: `scripts/link-second-brain`, `register-project`, `new-lesson`, `new-entry`,

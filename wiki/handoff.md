@@ -7,7 +7,7 @@ updated: {{CREATED_DATE}}
 Overwrite this page at the end of a session or before switching models.
 Keep it short. Older handoffs live in the log.
 
-- Date / from model:
+- Date / from tool (model):
 - Task:
 - Done:
 - Pending:

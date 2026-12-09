@@ -10,22 +10,22 @@ Files by type:
 | Type | New project | Template (kit repository) |
 |---|---|---|
 | Markdown pages (`.md`) | 37 | 39 |
-| Scripts (`scripts/`, including 3 hooks) | 13 | 15 |
+| Scripts (`scripts/`, including 4 hooks) | 14 | 16 |
 | Test script (`tests/`) | 0 | 1 |
-| Settings (`.json`) | 2 | 2 |
+| Settings (`.json`) | 1 | 1 |
 | Settings (`.yaml`, `.yml`) | 1 | 2 |
 | Git and setup files (`.gitignore`, `.gitattributes`, `.env.example`) | 3 | 3 |
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
 | **Total** | **62** | **65** |
 
-All plain text: no images or large files. Counted for kit version 0.5.0; a project grows only
+All plain text: no images or large files. Counted for kit version 0.5.1; a project grows only
 with what you add.
 
 Every folder and file in a project created with `scripts/new-project`, and what each one is
 for. For how they work together, see the workflow in the [README](README.md); for common
 questions, the [FAQ](FAQ.md).
 
-**Who writes it:** **AI** means the agent keeps it up to date while you work. **You** means it is
+**Who writes it:** **AI** means the agent keeps it up to date while you work; each entry records which AI tool and model wrote it (`By:`), and nothing is deleted. **You** means it is
 yours to edit. **Protected** means it changes only through a proposal you approve. **Script**
 means a script creates or updates it. Most folders also contain a short `README.md` that
 explains the folder; those aren't listed separately.
@@ -103,13 +103,13 @@ project-name/
 ├── prompts/                 Ready prompts: ingest, query, lint, handoff        [3] [5] [6]
 ├── engines/                 Empty slot: output engines (video, PDF)            [S]
 ├── providers/               Empty slot: external services; needs your OK       [S] [R]
-├── examples/                Inactive extras (path-protection hook)             [S]
+├── examples/                Slot for inactive configuration examples           [S]
 └── scripts/
     ├── task, search                                                            [3] [4]
     ├── doctor, lint, build-index, digest, cleanup, setup-security              [6]
     ├── sync-skills                                                             [1] [2]
     ├── py                   Runs Python scripts on any OS
-    └── hooks/               session-memory [2] [5], pre-commit [5] [R], protect-paths [R]
+    └── hooks/               session-memory [2] [5], pre-commit + wiki-guard [5] [R], protect-paths [R]
 
 ```
 
@@ -151,7 +151,7 @@ project-name/
 |---|---|---|
 | `wiki/handoff.md` | Where things stand: done, pending, risks, files touched. Rewritten each session | AI |
 | `wiki/tasks.md` | Work items (`T-001`, ...), open and done | AI, `scripts/task` |
-| `wiki/log.md` | Dated history, newest at the bottom | AI |
+| `wiki/log.md` | Dated history, newest at the bottom; each heading ends with the AI tool and model | AI |
 | `wiki/index.md` | Map of every wiki page. The AI starts here to find things | AI, `scripts/build-index` |
 | `wiki/status.md` | Decisions still waiting for you (scope, privacy, retention, ...) | You |
 | `wiki/decisions.md` | Decisions made in this project, with scope and status. Written only after your yes | AI after your OK |
@@ -182,7 +182,7 @@ project-name/
 | `skills/github/` | Downloaded skills, plus a table recording the repository, version, licence and reviewer | Protected |
 | `.claude/skills/` | Copies of approved skills that Claude Code loads | `scripts/sync-skills` |
 | `.agents/skills/` | Copies of approved skills that Codex and Gemini CLI load | `scripts/sync-skills` |
-| `.claude/settings.json` | Claude Code hooks: memory and reminders at session start, handoff reminders | Kit |
+| `.claude/settings.json` | Claude Code hooks: memory and reminders at session start, handoff reminders, path protection | Kit |
 
 ## Templates and slots
 
@@ -194,7 +194,6 @@ project-name/
 | `prompts/handoff.md` | Prompt: write the handoff before a session ends or you switch tools |
 | `engines/` | Empty slot for output engines, such as video or PDF generation. One folder per engine |
 | `providers/` | Empty slot for external services and APIs. Enabling one needs your OK and a decision entry |
-| `examples/claude-settings.example.json` | Inactive: Claude Code settings that add the path-protection hook (keeps the session hooks) |
 
 ## Scripts: `scripts/`
 
@@ -211,8 +210,9 @@ project-name/
 | `sync-skills` | Copies approved skills into the folders Claude Code, Codex and Gemini load |
 | `py` | Runs a Python script with whichever Python 3 is installed (Windows-safe) |
 | `hooks/session-memory` | Claude Code hook: loads memory, reminders, syncs skills, handoff reminders |
-| `hooks/pre-commit` | Git hook: blocks committing `.env`, key files and key-like text (install once) |
-| `hooks/protect-paths` | Optional Claude Code hook: blocks edits to `rules/`, `skills/`, `raw/` and `.env` |
+| `hooks/pre-commit` | Git hook: blocks committing `.env`, key files and key-like text, and runs `wiki-guard` (installed by `new-project --git`) |
+| `hooks/wiki-guard` | Commit guard: blocks deleting wiki pages, decisions, lessons, tasks, sources, log entries or `raw/` files (moves to `wiki/archive/` pass; owner override `WIKI_GUARD_OWNER_OK=1`) |
+| `hooks/protect-paths` | Claude Code hook, on by default: blocks edits to `rules/`, `skills/`, `raw/` and `.env`, edits that remove wiki entries, `--no-verify` and `rm` in `wiki/` or `raw/` |
 
 ## Only in the kit, not in projects
 

@@ -7,6 +7,8 @@ published:
 captured:
 raw_path: raw/...
 updated:
+created_by: <tool> (<model>)
+updated_by: <tool> (<model>)
 ---
 # SRC-XXXX: <title>
 

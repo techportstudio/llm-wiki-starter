@@ -261,7 +261,7 @@ def main(args):
     subprocess.run(py + [str(dest / "scripts" / "sync-skills"), "--quiet"], cwd=dest, stdin=subprocess.DEVNULL)
     merge = [rel for rel, _ in plan["kit-new"]]
     with (dest / "wiki" / "log.md").open("a", encoding="utf-8") as fh:
-        fh.write(f"\n## [{TODAY}] setup | Upgraded kit {old} -> {new}\n"
+        fh.write(f"\n## [{TODAY}] setup | Upgraded kit {old} -> {new} | scripts/upgrade-project\n"
                  f"- Added {len(plan['add'])}, updated {len(plan['replace'])}, removed {len(plan['remove'])} unedited file(s); "
                  f"backups in .kit-backup/{TODAY}/.\n")
         if new_cfg != cfg:

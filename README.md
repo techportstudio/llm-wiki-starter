@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.5.0)
+# LLM Wiki Starter Kit (v0.5.1)
 
 Questions? See the [FAQ](FAQ.md). Every folder and file explained: [STRUCTURE.md](STRUCTURE.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -133,10 +133,12 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `digest` | Recent log, open proposals, pending decisions | No |
 | `sync-skills` | Makes approved skills load in Claude Code, Codex and Gemini | `.claude/skills/`, `.agents/skills/` |
 | `py` | Runs a Python script with whichever Python 3 is installed (Windows-safe) | No |
-| `task` | Add, finish, list and archive work items in `wiki/tasks.md` | `wiki/tasks.md` |
+| `task` | Add, finish, list and archive work items in `wiki/tasks.md`; `--by` records the AI tool | `wiki/tasks.md` |
 | `search` | Ranked search of the wiki | No |
 | `doctor` | One health check: setup, hooks, skills, cleanup, lint, secrets | No |
 | `hooks/session-memory` | Claude Code hooks: load memory and reminders at start, sync skills, keep the handoff current | `.claude/state/`, skill copies |
+| `hooks/protect-paths` | Claude Code hook (on): blocks edits to protected files and edits that remove wiki entries | No |
+| `hooks/pre-commit`, `hooks/wiki-guard` | Git commit check: secrets, and nothing in the memory deleted | No |
 
 ## Session memory (automatic in Claude Code)
 Every project ships `.claude/settings.json` with three hooks:
@@ -212,9 +214,22 @@ a decision. They are not technical blocks, though your AI tool's permission sett
 enforce them. Enforced by scripts out of the box:
 - `sync-skills` never loads an unreviewed downloaded skill.
 - `.gitignore` keeps `.env`, keys and `raw/private/` out of Git (`setup-security` tests it).
+- **Nothing in the project's memory is deleted** (since 0.5.1). The pre-commit check
+  (installed by `new-project --git`, or `scripts/setup-security --install-pre-commit`) runs
+  `scripts/hooks/wiki-guard`. It blocks any commit that deletes a wiki page, a decision,
+  lesson, task, source or log entry, or changes a file in `raw/`, from any AI tool or person.
+  Moving entries into `wiki/archive/` with `scripts/cleanup` is fine. Only the owner can
+  override it, with `WIKI_GUARD_OWNER_OK=1 git commit`.
+- In Claude Code, the path-protection hook is on by default (`.claude/settings.json`). It
+  blocks edits to `rules/`, `skills/`, `raw/` and `.env`, and edits that remove wiki entries.
+  It also blocks `--no-verify`, the owner override, and `rm` in `wiki/` or `raw/`.
+  Codex and Gemini have no such hook: there the commit guard and the rules apply.
 
-Shipped but not installed until you choose: the pre-commit secret check
-(`scripts/setup-security --install-pre-commit`) and the Claude Code path-protection hook
-(`examples/claude-settings.example.json`). The session memory hooks are on by default; they
-load and remind, they do not protect anything. The `lnk` approval hooks named in the original
+**Who did what.** Every entry the AI adds says which tool and model wrote it
+(`By: Codex (gpt-5), 2026-12-09`), and every change adds a `Changed:` line instead of
+overwriting. Log headings and commit messages carry the tool too (`AI-Tool:`), so in a project
+you work on with Claude, Codex and Gemini you can see who did what. `scripts/lint` warns when
+this is missing. The AI reports its own name: it is a statement, and Git history is the check.
+
+The session memory hooks are on by default; they load and remind. The `lnk` approval hooks named in the original
 spec are not included.
