@@ -22,6 +22,14 @@ README (`scripts/upgrade-project`).
   Upgrading a 0.4.x project therefore cleans out the old link.
 - Tests: new projects must not mention an outside knowledge base; an upgrade from 0.4.6 must
   remove the link without losing the owner's files.
+- **Entry format checks in `scripts/lint`** (warnings only, nothing is changed): decisions
+  (required fields, status, scope, superseded links), lessons (date, evidence, tag,
+  `shareable: yes|no`), tasks (`- [ ] T-001 text`), log headings, catalog rows (name, path,
+  dependencies; path exists), source rows (SRC-0001 IDs, title, origin, captured date, raw
+  path) and proposals (status line). Duplicate IDs are reported too.
+- Fix (was 0.4.7 in an unmerged pull request): the secret check no longer mistakes words like
+  `task-based-asynchronous-programming` for an `sk-` API key; `sk-` now has to start a word.
+  Affects the pre-commit hook and `scripts/setup-security`.
 
 ## 0.4.6 (2026-12-08)
 - The pre-commit secret check (rule S2) is installed automatically when a project is created

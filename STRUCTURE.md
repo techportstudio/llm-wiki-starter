@@ -203,7 +203,7 @@ project-name/
 | `doctor` | One health check. Reports only, changes nothing |
 | `task` | Add, finish, list and archive tasks |
 | `search` | Search the wiki |
-| `lint` | Wiki health report. Proposes repairs, never rewrites |
+| `lint` | Wiki health report, including entry formats (decisions, lessons, tasks, log, catalog, sources, proposals). Proposes repairs, never rewrites |
 | `build-index` | Rebuilds the page lists in `wiki/index.md` |
 | `digest` | Short summary: recent log, open proposals, pending decisions |
 | `cleanup` | Monthly upkeep: archives old log entries and done tasks (after your OK) |

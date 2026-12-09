@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.4.6)
+# LLM Wiki Starter Kit (v0.5.0)
 
 Questions? See the [FAQ](FAQ.md). Every folder and file explained: [STRUCTURE.md](STRUCTURE.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -127,7 +127,7 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `new-project` | Copies the kit, fills placeholders, syncs skills | Only the new folder |
 | `upgrade-project` | Kit only: brings an existing project up to this kit version; edited files are never overwritten | Only with `--apply` |
 | `setup-security` | Tests ignore rules, scans for key patterns, reports controls | Only with `--install-pre-commit` |
-| `lint` | Wiki health report | Only `--archive-log --apply` |
+| `lint` | Wiki health report, including the format of decisions, lessons, tasks, log, catalog, sources and proposals | Only `--archive-log --apply` |
 | `build-index` | Rebuilds page lists in `wiki/index.md` | Only with `--apply` |
 | `cleanup` | Monthly: archives old log entries and done tasks, stale flags, secrets check, index | Only with `--apply` |
 | `digest` | Recent log, open proposals, pending decisions | No |

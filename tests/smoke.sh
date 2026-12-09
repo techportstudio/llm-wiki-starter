@@ -23,7 +23,11 @@ cmp -s .git/hooks/pre-commit scripts/hooks/pre-commit || fail "pre-commit check 
 [ ! -e scripts/new-project ] && [ ! -e scripts/upgrade-project ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] && [ ! -e STRUCTURE.md ] || fail "kit-only files copied"
 
 step "lint, index, digest, search, doctor"
-out="$($PY scripts/lint)"; grep -q ' 0 error(s)' <<<"$out" || fail "lint errors"
+out="$($PY scripts/lint)"; grep -q ' 0 error(s), 0 warning(s)' <<<"$out" || fail "lint on a new project: $out"
+cp wiki/lessons.md "$TMP/lessons.bak"
+printf '\n## L-0009 | Bad lesson\n- Date: 2026-12-09 | Tag: maybe\n- Lesson: x\n- shareable: perhaps\n' >> wiki/lessons.md
+out="$($PY scripts/lint)"; grep -q 'L-0009: missing Evidence' <<<"$out" && grep -q "shareable 'perhaps'" <<<"$out" || fail "lint entry checks: $out"
+mv "$TMP/lessons.bak" wiki/lessons.md
 $PY scripts/build-index >/dev/null
 $PY scripts/digest >/dev/null
 $PY scripts/search handoff >/dev/null || true
