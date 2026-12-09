@@ -290,7 +290,8 @@ def entry_checks(warns):
         warns.append(f"wiki/sources.md: {x} used more than once")
     no_by(warns, "wiki/sources.md", src_no_by)
 
-    # 7. Proposals (older kits' upward drafts, which have a '- **Kind:**' field, are skipped)
+    # 7. Proposals (files with a '- **Kind:**' field are not proposals and are skipped)
+    prop_no_by = []
     for f in sorted((WIKI / "proposals").glob("*.md")):
         t = f.read_text(errors="replace")
         if f.name == "README.md" or re.search(r"(?m)^- \*\*Kind:\*\*", t):
@@ -300,6 +301,9 @@ def entry_checks(warns):
             warns.append(f"{rel(f)}: no status line (proposed, approved, rejected or applied)")
         elif st.group(1).lower() not in ("proposed", "approved", "rejected", "applied"):
             warns.append(f"{rel(f)}: status '{st.group(1)}' is not proposed, approved, rejected or applied")
+        if not re.search(r"(?mi)^\W*by\W*:\s*\S", t):
+            prop_no_by.append(rel(f))
+    no_by(warns, "wiki/proposals/", prop_no_by)
 
 
 def full():

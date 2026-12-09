@@ -81,6 +81,9 @@ printf '\n## L-0005 | No author\n- Date: 2026-12-09 | Evidence: x | Tag: VERIFIE
 out="$($PY wiki-system/scripts/lint)"; grep -q "wiki/lessons.md: no 'By'" <<<"$out" || fail "lint: missing By not reported: $out"
 sed -i.bak 's/^- Lesson: y$/- By: Gemini CLI (gemini-3), 2026-12-09\n- Lesson: y/' wiki/lessons.md && rm -f wiki/lessons.md.bak
 out="$($PY wiki-system/scripts/lint)"; grep -q "no 'By'" <<<"$out" && fail "lint: By present but still reported: $out" || true
+printf '# Change X\nStatus: proposed\n' > wiki/proposals/2026-12-10-change-x.md
+out="$($PY wiki-system/scripts/lint)"; grep -q "wiki/proposals/: no 'By'" <<<"$out" || fail "lint: proposal without By not reported: $out"
+rm wiki/proposals/2026-12-10-change-x.md
 
 step "commit guard (nothing in the memory is deleted)"
 g() { git -c user.name=t -c user.email=t@t "$@"; }

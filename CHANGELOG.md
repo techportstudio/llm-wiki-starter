@@ -32,6 +32,8 @@ README (`scripts/upgrade-project`).
   comparison or synthesis page (plus a `shareable: yes` lesson if other projects could use it).
   Lint also looks for concepts without a page, missing cross-links and gaps, and suggests new
   questions and sources.
+- Proposals (`wiki/proposals/`) now record who wrote them (`By:`, `Changed:`), like every
+  other entry; lint warns when missing. They cover `AGENTS.md` and `PROJECT.md` too.
 - `rules/safety.md` is split: memory safety (S2, S3, S4, S9, no deleting memory) in
   `wiki-system/safety.md`; the project's starter defaults (S1, S5 to S8: secrets in code,
   packages, running code, incidents, asking before commit, push, deploy or spending) in the
