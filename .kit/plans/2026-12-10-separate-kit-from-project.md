@@ -133,6 +133,10 @@ now: add starter files only where missing?).
 - `.claude/settings.json` stays kit-managed (it holds the kit's hook paths); an edited copy
   gets only its kit hook paths rewritten (backup first).
 
+- Two guides (owner, 2026-12-10): `AGENTS.md` points to `wiki-system/WIKI.md` (the memory) and
+  a new project-owned `PROJECT.md` (what the project is, stack, architecture, where code,
+  images and files live, how to run it). `CLAUDE.md` and `GEMINI.md` import all three.
+
 ## Owner decisions (2026-12-10)
 
 1. Folder name: `wiki-system/`.

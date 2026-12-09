@@ -6,12 +6,12 @@ about the project here. Keep it under 100 lines.
 
 Scope: these rules govern the project memory only: `wiki/`, `raw/`, the log, handoff, tasks and
 decisions entries. Architecture, code, design, style, workflow and release practice follow the
-project's own rules (`AGENTS.md`, `rules/`, `skills/`, active decisions). This file never
+project's own guide and rules (`PROJECT.md`, `rules/`, `skills/`, active decisions). This file never
 overrides them. Its memory safety rules (below and `safety.md`) always apply; if a project rule
 conflicts with one, tell the owner before acting.
 
 ## Reading order (every session)
-1. `AGENTS.md` (the project), then this file.
+1. `AGENTS.md`, this file, then `PROJECT.md` (how the project is built and where things live).
 2. `wiki/handoff.md` (last session) and the open tasks in `wiki/tasks.md`.
 3. `wiki/index.md` (map of all memory pages) and the last 5 entries of `wiki/log.md`.
 4. Only the `wiki/` pages the current task needs. `wiki-system/scripts/search WORDS` finds them.

@@ -11,7 +11,7 @@ What it guarantees:
     block of security lines is appended, shown in the preview first.
   - All or nothing: if a reserved path is already taken, nothing is written. Reserved:
       folders  wiki/ raw/ rules/ skills/   (the kit's guards would apply to them)
-      files    config.yaml AGENTS.md CLAUDE.md GEMINI.md .claude/settings.json
+      files    config.yaml AGENTS.md PROJECT.md CLAUDE.md GEMINI.md .claude/settings.json
       folder   wiki-system/ (the wiki system's own files)
       any other kit file that exists with different content
     The command lists every conflict with the owner's options; it never resolves one itself.
@@ -43,7 +43,7 @@ SKIP_FILES = {"README.md", "CHANGELOG.md", "FAQ.md", "STRUCTURE.md", "scripts/ne
 SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|dsa|ecdsa|ed25519).*|"
                     r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
 RESERVED_DIRS = ("wiki-system", "wiki", "raw", "rules", "skills")
-RESERVED_FILES = ("config.yaml", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json")
+RESERVED_FILES = ("config.yaml", "AGENTS.md", "PROJECT.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json")
 OPTIONAL = {"engines/README.md", "providers/README.md", "examples/README.md", ".env.example"}
 BRANCH = "kit-adopt"
 ADDED_LIST = ".kit-adopt-added.txt"
@@ -195,7 +195,7 @@ def main(args):
             conflicts.append((d + "/", OPTIONS["dir"]))
     for f in RESERVED_FILES:
         if (dest / f).exists():
-            key = "ai" if f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md") else f
+            key = "ai" if f in ("AGENTS.md", "PROJECT.md", "CLAUDE.md", "GEMINI.md") else f
             conflicts.append((f, OPTIONS[key]))
     taken = {c[0] for c in conflicts}
     for rel, src in sorted(kit_files().items()):
@@ -260,10 +260,10 @@ def main(args):
         target = dest / rel
         if target.exists():   # appeared since the check: never overwrite
             die(f"{rel} appeared while adopting; stopped. Added so far: {', '.join(written) or 'nothing'}")
-        if rel == "AGENTS.md" and code:
-            data = data.replace(b"- Code lives in: `src/` (change this line if the project uses another layout).",
-                                ("- Code lives in: " + ", ".join(f"`{c}`" for c in code)
-                                 + " (found when the project was adopted; correct it if needed).").encode("utf-8"))
+        if rel == "PROJECT.md" and code:
+            data = data.replace(b"| Code | `src/` (change this if the project uses another layout) |",
+                                ("| Code | " + ", ".join(f"`{c}`" for c in code)
+                                 + " (found when the project was adopted; correct it if needed) |").encode("utf-8"))
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
         if rel.startswith("wiki-system/scripts/"):
@@ -282,7 +282,7 @@ def main(args):
                     if has_git else f"- No git: added files are listed in {ADDED_LIST}.\n"))
     st = dest / "wiki" / "status.md"
     items = [f"- Code lives in {', '.join(code) if code else 'the project root'}, not `src/` (adopted "
-             f"{TODAY}). Confirm, then record it as a decision."]
+             f"{TODAY}). Confirm it in PROJECT.md ('Where things live')."]
     if own_hook:
         items.append("- The project has its own git hook; decide how to chain the kit's pre-commit check.")
     if not has_git:

@@ -44,15 +44,17 @@ Three zones never mix:
 - **`wiki-system/`: the wiki system (kit files).** Its rules (`WIKI.md`), memory safety,
   prompts, templates, its own skills and its scripts. The same in every project; only a kit
   upgrade changes it, AI tools may not edit it, and nothing about the project is written there.
-- **The project's own files:** a short `AGENTS.md`, `rules/`, `skills/`, the code. Created
+- **The project's own files:** a short `AGENTS.md`, `PROJECT.md` (how the project is built
+  and where its code, images and other files live), `rules/`, `skills/`, the code. Created
   once from starters, then the project's alone; upgrades never touch them. They decide
   architecture, code, design, style, workflow and git practice.
 - **The memory:** `wiki/` and `raw/`. The project's data, kept by the wiki system's rules.
 
 ```text
 project-name/
-├── AGENTS.md              The project's entry file; points to wiki-system/WIKI.md   [1]
-├── CLAUDE.md, GEMINI.md   Import AGENTS.md and wiki-system/WIKI.md (loaded automatically)
+├── AGENTS.md              Entry file: points to the two guides below, key rules     [1]
+├── PROJECT.md             Guide 2, the project: stack, architecture, where things live
+├── CLAUDE.md, GEMINI.md   Import AGENTS.md, wiki-system/WIKI.md, PROJECT.md (automatic)
 ├── config.yaml            Settings: name, type, owner, kit version
 ├── raw/                   Source originals (PDFs, notes); never edited        [2]
 │   └── private/           Private sources; git-ignored
@@ -76,7 +78,7 @@ project-name/
 ├── .claude/skills/        Copies of approved skills for Claude Code (wiki-system/scripts/sync-skills)
 ├── .agents/skills/        Copies of approved skills for Codex and Gemini CLI
 └── wiki-system/           The wiki system (kit files, never edited in the project)  [1]
-    ├── WIKI.md            Its rulebook: reading order, memory rules, workflows
+    ├── WIKI.md            Guide 1, the memory: reading order, memory rules, workflows
     ├── safety.md, style.md  Memory safety; how wiki pages are written
     ├── prompts/, templates/, skills/  Ingest, query, lint, handoff; page templates; ingest skill
     └── scripts/           doctor, search, task, lint, cleanup, hooks, ...
@@ -97,8 +99,8 @@ flowchart TD
 
 | Step | Who | What happens | Files |
 |---|---|---|---|
-| 1. Session starts | Automatic | The AI reads `AGENTS.md`, then `wiki-system/WIKI.md`. Claude Code loads the last handoff, open tasks, pending decisions and recent log. | `AGENTS.md`, `wiki/handoff.md`, `wiki/tasks.md`, `wiki/log.md`, `wiki/index.md` |
-| 2. Work | AI | Code goes where the project keeps it (`src/` by default; `AGENTS.md` says). A new source goes to `raw/`, gets an ID, a summary in `wiki/sources/`, and updates to `wiki/topics/`. Originals in `raw/` never change. | `src/`, `raw/`, `wiki/sources.md`, `wiki/sources/`, `wiki/topics/` |
+| 1. Session starts | Automatic | The AI reads `AGENTS.md`, then its two guides: `wiki-system/WIKI.md` (the memory) and `PROJECT.md` (the project). Claude Code loads the last handoff, open tasks, pending decisions and recent log. | `AGENTS.md`, `wiki/handoff.md`, `wiki/tasks.md`, `wiki/log.md`, `wiki/index.md` |
+| 2. Work | AI | Code goes where `PROJECT.md` says (`src/` by default). A new source goes to `raw/`, gets an ID, a summary in `wiki/sources/`, and updates to `wiki/topics/`. Originals in `raw/` never change. | `src/`, `raw/`, `wiki/sources.md`, `wiki/sources/`, `wiki/topics/` |
 | 3. Record | AI | Tasks, decisions, lessons and reusable components are written down. If the handoff goes stale, Claude Code reminds the AI to update it (at most every 30 minutes). | `wiki/tasks.md`, `wiki/decisions.md`, `wiki/lessons.md`, `wiki/catalog.md` |
 | 4. Finish | AI, then owner | The handoff is rewritten and a log entry is added. The AI shows what changed and commits or pushes only after the owner says yes. If a session ends without a handoff, the next one completes it first. | `wiki/handoff.md`, `wiki/log.md` |
 
@@ -189,7 +191,7 @@ from (found in the kit's Git history):
 - edited by you → kept, and the new version is saved next to it as `<file>.kit-new` to merge;
 - removed from the kit and never edited by you → removed (backed up first); edited → kept and listed;
 - your code (`src/`), sources (`raw/`), outputs and wiki content you wrote are never touched;
-- since 0.6.0 the project's own files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`,
+- since 0.6.0 the project's own files (`AGENTS.md`, `PROJECT.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`,
   `rules/`, the skills READMEs, `.gitignore`) are never touched either; only `wiki-system/`
   and the memory templates follow the kit.
 
@@ -221,8 +223,9 @@ scripts/adopt-project ../my-app --owner "Your Name" --apply  # do it, after you 
   `.gitattributes` are not touched. `.gitignore` gets one marked block of security lines only.
 - **All or nothing.** If the project already has `wiki-system/`, `wiki/`, `raw/`, `rules/`,
   `skills/`, `config.yaml`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` or `.claude/settings.json`,
-  nothing is written. You get the list and your options. A project's own `scripts/` folder
-  is fine (the kit's tools are in `wiki-system/scripts/`). `AGENTS.md` records the code folders found.
+  nothing is written (`PROJECT.md` too). You get the list and your options. A project's own
+  `scripts/` folder is fine (the kit's tools are in `wiki-system/scripts/`). `PROJECT.md`
+  records the code folders found.
 - **Easy to undo.** With git, uncommitted changes are refused and everything is one commit on
   a new branch, `kit-adopt`; delete the branch to undo. Without git, the added files are
   listed in `.kit-adopt-added.txt`. The commit checks need git, so `git init` first if you can.

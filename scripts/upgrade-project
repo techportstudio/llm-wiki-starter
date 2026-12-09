@@ -39,7 +39,7 @@ SKIP_FILES = {"README.md", "CHANGELOG.md", "FAQ.md", "STRUCTURE.md", "scripts/ne
               "scripts/adopt-project"}
 KIT_ONLY_DIRS = {"scripts"}   # top-level scripts/ holds kit-only tools since 0.6.0
 # Since 0.6.0 these belong to the project: an upgrade never adds, replaces or removes them.
-PROJECT_OWNED = ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md", ".gitignore", ".gitattributes",
+PROJECT_OWNED = ("AGENTS.md", "PROJECT.md", "CLAUDE.md", "GEMINI.md", "README.md", ".gitignore", ".gitattributes",
                  ".env.example", "rules/", "skills/own/README.md", "skills/github/README.md",
                  "engines/README.md", "providers/README.md", "examples/README.md")
 SPLIT_FILES = ("AGENTS.md", "rules/owner-rules.md", "rules/style.md")   # mixed before 0.6.0

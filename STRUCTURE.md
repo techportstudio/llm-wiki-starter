@@ -61,8 +61,9 @@ Step numbers: **1** Setup · **2** Session start · **3** Work · **4** Record �
 
 ```text
 project-name/
-├── AGENTS.md                The project's entry file: points to wiki-system/WIKI.md, project rules  [1] [2] [R]
-├── CLAUDE.md, GEMINI.md     Load AGENTS.md and wiki-system/WIKI.md for Claude and Gemini  [2]
+├── AGENTS.md                Entry file: points to the two guides, key memory rules  [1] [2] [R]
+├── PROJECT.md               Guide 2: stack, architecture, where code and files live  [1] [2]
+├── CLAUDE.md, GEMINI.md     Load AGENTS.md, wiki-system/WIKI.md, PROJECT.md for Claude, Gemini  [2]
 ├── README.md                The project's own short README                     [1]
 ├── config.yaml              Name, type, owner, kit version                     [1] [6]
 ├── .env.example             Key names only; real keys go in .env               [1] [R]
@@ -103,7 +104,7 @@ project-name/
 ├── providers/               Empty slot: external services; needs your OK       [S] [R]
 ├── examples/                Slot for inactive configuration examples           [S]
 └── wiki-system/             The wiki system: kit files, never edited here      [R]
-    ├── WIKI.md              Its rulebook: reading order, memory rules, workflows  [2] [R]
+    ├── WIKI.md              Guide 1: reading order, memory rules, workflows    [2] [R]
     ├── safety.md            S2, S3, S4, S9, no deleting memory                 [R]
     ├── style.md             How wiki pages are written
     ├── prompts/             Ready prompts: ingest, query, lint, handoff        [3] [5] [6]
@@ -121,8 +122,8 @@ project-name/
 | Step | What happens |
 |---|---|
 | 1. Setup | `new-project` fills `config.yaml` and the placeholders, copies `rules/` and `skills/` and syncs skills |
-| 2. Session start | The AI reads `AGENTS.md`, then `wiki-system/WIKI.md`, the handoff, open tasks, the index and the recent log; Claude Code hooks also show reminders |
-| 3. Work | Sources go into `raw/` and are summarized in `wiki/sources/` and `wiki/topics/`; code goes where `AGENTS.md` says (`src/` by default); deliverables in `output/` |
+| 2. Session start | The AI reads `AGENTS.md`, then `wiki-system/WIKI.md` and `PROJECT.md`, the handoff, open tasks, the index and the recent log; Claude Code hooks also show reminders |
+| 3. Work | Sources go into `raw/` and are summarized in `wiki/sources/` and `wiki/topics/`; code goes where `PROJECT.md` says (`src/` by default); deliverables in `output/` |
 | 4. Record | Tasks, lessons and reusable components are written down; decisions only after your OK |
 | 5. Session end | The handoff is rewritten and the log gets an entry; commit and push after your OK |
 | 6. Upkeep | Monthly cleanup to `wiki/archive/`, health checks with `doctor`, kit upgrades with `upgrade-project` |
@@ -133,9 +134,10 @@ project-name/
 
 | Path | What it is | Who writes it |
 |---|---|---|
-| `AGENTS.md` | The project's entry file. Every AI tool reads it first: it sends the AI to `wiki-system/WIKI.md`, repeats the key memory rules, and holds the project's own notes (code location, short facts) | You, protected |
+| `AGENTS.md` | The entry file. Every AI tool reads it first: it sends the AI to the two guides (`wiki-system/WIKI.md` for the memory, `PROJECT.md` for the project), repeats the key memory rules, and states the scope | You, protected |
+| `PROJECT.md` | The project's guide: what it is, stack and architecture, where code, images, build output and other files live, how to run, test, build and deploy. The AI proposes updates when the structure changes | You |
 | `wiki-system/` | The wiki system: its rulebook, memory safety, prompts, templates, skill and scripts. Same in every project; only a kit upgrade changes it; AI tools are blocked from editing it | Kit |
-| `CLAUDE.md`, `GEMINI.md` | Import `AGENTS.md` and `wiki-system/WIKI.md` with `@` lines, so Claude Code and Gemini CLI load both automatically (Codex reads `AGENTS.md` itself, which sends it to `WIKI.md`) | You |
+| `CLAUDE.md`, `GEMINI.md` | Import `AGENTS.md`, `wiki-system/WIKI.md` and `PROJECT.md` with `@` lines, so Claude Code and Gemini CLI load both automatically (Codex reads `AGENTS.md` itself, which sends it to `WIKI.md`) | You |
 | `README.md` | The project's own short README | You |
 | `config.yaml` | Project name, type, owner, kit version and settings | Script, you |
 | `.env.example` | Key **names** only. Copy it to `.env` for the real values; `.env` is never committed | You |

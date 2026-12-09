@@ -13,13 +13,16 @@ README (`scripts/upgrade-project`).
   `.kit/plans/2026-12-10-separate-kit-from-project.md`.
 - **`AGENTS.md` is now the project's own short file**: it sends every tool to
   `wiki-system/WIKI.md`, repeats the key memory rules in case a tool does not follow the
-  link, states the scope (the wiki system governs only the memory; architecture, code, design,
-  style, workflow and git practice follow the project's own rules, never overridden; memory
-  safety always applies, conflicts are reported to the owner) and has a section for the
-  project's notes and code location.
-- `CLAUDE.md` and `GEMINI.md` import `@AGENTS.md` and `@wiki-system/WIKI.md`, so Claude Code
-  and Gemini CLI load both files automatically (both tools support `@` imports). Codex reads
-  `AGENTS.md` by itself and follows its first section to `WIKI.md`.
+  link, and states the scope (the wiki system governs only the memory; architecture, code,
+  design, style, workflow and git practice follow the project's own guide and rules, never
+  overridden; memory safety always applies, conflicts are reported to the owner).
+- **Two guides.** `AGENTS.md` sends every tool to guide 1, `wiki-system/WIKI.md` (how the memory
+  works), and guide 2, the new `PROJECT.md` (the project's own: what it is, stack,
+  architecture, where code, images and other files live, how to run, build and deploy).
+  `CLAUDE.md` and `GEMINI.md` import `@AGENTS.md`, `@wiki-system/WIKI.md` and `@PROJECT.md`,
+  so Claude Code and Gemini CLI load all three automatically (both support `@` imports). Codex
+  reads `AGENTS.md` by itself and follows it to the guides; key rules are repeated there.
+  `adopt-project` writes the code folders it found into `PROJECT.md`.
 - `rules/safety.md` is split: memory safety (S2, S3, S4, S9, no deleting memory) in
   `wiki-system/safety.md`; the project's starter defaults (S1, S5 to S8: secrets in code,
   packages, running code, incidents, asking before commit, push, deploy or spending) in the
