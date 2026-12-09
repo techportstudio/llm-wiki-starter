@@ -124,6 +124,20 @@ else
   echo "(kit history not available; skipping the v0.4.6 upgrade test)"
 fi
 
+V050=6e092ed   # kit v0.5.0: an upgrade must not overwrite memory pages, and must pass the commit guard
+if git -C "$KIT" cat-file -e "$V050^{commit}" 2>/dev/null; then
+  step "upgrade-project from v0.5.0 passes the commit guard"
+  git -C "$KIT" worktree add -q "$TMP/kit050" "$V050"
+  bash "$TMP/kit050/scripts/new-project" --name v050 --dest "$TMP/v050" --git >/dev/null
+  git -C "$KIT" worktree remove --force "$TMP/kit050"
+  ( cd "$TMP/v050" && git add -A && git -c user.name=t -c user.email=t commit -qm base )
+  $PY scripts/upgrade-project "$TMP/v050" --apply >/dev/null
+  [ -f "$TMP/v050/wiki/log.md.kit-new" ] || fail "memory page log.md was overwritten instead of .kit-new"
+  grep -q '^## \[.*\] setup | Project created from starter kit$' "$TMP/v050/wiki/log.md" || fail "original log heading changed"
+  ( cd "$TMP/v050" && cp scripts/hooks/pre-commit .git/hooks/pre-commit && git add -A &&
+    git -c user.name=t -c user.email=t commit -qm upgrade ) || fail "upgrade commit blocked by the guard"
+fi
+
 OLD=e3761b7   # kit v0.3.0
 if git -C "$KIT" cat-file -e "$OLD^{commit}" 2>/dev/null; then
   step "upgrade-project from v0.3.0 with owner edits"

@@ -7,7 +7,9 @@ Usage (run from the kit folder):
 
 How each kit file is handled (placeholders filled with the project's own name, type, owner):
   - missing in the project            -> added
-  - same as the kit version it came from (you never edited it) -> replaced with the new one
+  - same as the kit version it came from (you never edited it) -> replaced with the new one,
+    except the project's memory pages (wiki/*.md, wiki/topics/, wiki/sources/): those are
+    never overwritten; a new kit version goes next to them as <file>.kit-new
   - edited by you                     -> kept; the new kit version is written next to it as
                                          <file>.kit-new for you or your agent to merge
   - already up to date                -> left alone
@@ -82,6 +84,14 @@ def kit_files():
             files[rel] = p
     files["README.md"] = KIT / ".kit" / "README.project.md"
     return files
+
+
+def memory_page(rel):
+    """The project's memory: never overwritten or removed by an upgrade (the commit guard
+    would also refuse it). wiki/_templates/ and the proposals README are kit files."""
+    if not rel.startswith("wiki/") or not rel.endswith(".md"):
+        return False
+    return not (rel.startswith("wiki/_templates/") or rel == "wiki/proposals/README.md")
 
 
 def removed_files(commit, current):
@@ -205,7 +215,7 @@ def main(args):
         base = fill(base, values, rel) if base is not None else None
         if same_text(base, new_data):
             plan["same"].append((rel, None))   # the kit did not change it; your edits stay
-        elif same_text(base, cur):
+        elif same_text(base, cur) and not memory_page(rel):
             plan["replace"].append((rel, new_data))
         else:
             plan["kit-new"].append((rel, new_data))
@@ -216,7 +226,8 @@ def main(args):
             continue
         base = old_source(commit, rel)
         base = fill(base, values, rel) if base is not None else None
-        plan["remove" if same_text(base, target.read_bytes()) else "keep"].append((rel, None))
+        unedited = same_text(base, target.read_bytes()) and not memory_page(rel)
+        plan["remove" if unedited else "keep"].append((rel, None))
     new_cfg = drop_sections(cfg, RETIRED_CONFIG)
 
     for kind, label in (("add", "add"), ("replace", "update (unedited)"), ("kit-new", "edited by you: new version as .kit-new"),

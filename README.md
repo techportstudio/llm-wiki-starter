@@ -168,7 +168,7 @@ scripts/upgrade-project ../my-project --apply  # do it, after you agree
 ```
 For each kit file it compares the project's copy with the kit version the project started
 from (found in the kit's Git history):
-- missing → added; never edited by you → replaced with the new version;
+- missing → added; never edited by you → replaced with the new version (memory pages in `wiki/` never: they get `.kit-new`);
 - edited by you → kept, and the new version is saved next to it as `<file>.kit-new` to merge;
 - removed from the kit and never edited by you → removed (backed up first); edited → kept and listed;
 - your code (`src/`), sources (`raw/`), outputs and wiki content you wrote are never touched.

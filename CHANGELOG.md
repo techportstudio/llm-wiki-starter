@@ -23,6 +23,9 @@ README (`scripts/upgrade-project`).
   (or `$LLM_WIKI_AGENT`). `scripts/cleanup`, `upgrade-project` and `new-project` sign their log
   entries. `scripts/lint` warns about entries without `By`; write `By: unknown` for older
   ones, never guess.
+- `upgrade-project` never overwrites or removes the project's memory pages (`wiki/*.md`,
+  `wiki/topics/`, `wiki/sources/`), even unedited ones: a new kit version is saved as
+  `.kit-new` to merge. Upgrades therefore always pass the commit guard.
 
 ## 0.5.0 (2026-12-09)
 - **Self-contained projects.** The kit no longer links projects to an outside knowledge base.
