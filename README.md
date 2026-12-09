@@ -49,7 +49,8 @@ Three zones never mix:
   architecture, code, design, style, workflow and git practice.
 - **The memory:** `wiki/` and `raw/`. The project's data, kept by the wiki system's rules.
   `wiki/overview.md` is the project at a glance (what it is, stack, where code, images and
-  files live, how to run it), the overview page of Karpathy's pattern.
+  files live, how to run it), the overview page of Karpathy's pattern. It holds only the
+  current state, under 60 lines: old lines are overwritten, so it never slows the AI down.
 
 ```text
 project-name/

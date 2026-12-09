@@ -20,8 +20,8 @@ Claude Code loads the handoff, open tasks, recent log and the index catalog at s
 - `raw/`: immutable source originals. Read them, never edit, move or delete them.
 - `wiki/`: LLM-maintained memory. `wiki/index.md` is its catalog (link, one-line summary,
   date, source count, grouped by type); `wiki/sources.md` is the source index.
-- `wiki/overview.md`: the one overview page, a short map of the project (what it is, stack,
-  where code, images and files live, how to run it). Keep it current when the structure changes.
+- `wiki/overview.md`: the one overview page, a short map of the current project (what it is,
+  stack, where things live, how to run it), under 60 lines. Overwrite outdated lines; no history.
 - Page types in `wiki/topics/` (front matter `type`): entity (a person, company, product,
   tool), concept (an idea or system), comparison, synthesis. Each page has a one-line
   `summary` for the index.
@@ -43,7 +43,7 @@ Claude Code loads the handoff, open tasks, recent log and the index catalog at s
 7. Size: wiki pages under 150 lines; split and link when longer. Writing style: `style.md`.
 8. Provenance: each entry you add gets `By: <tool> (<model>), YYYY-MM-DD` (tables: By cell;
    tasks: `--by`; pages: `created_by`/`updated_by`). A change adds `Changed: <tool> (<model>),
-   YYYY-MM-DD, <what>` and keeps earlier lines. Log headings end with `| <tool> (<model>)`,
+   YYYY-MM-DD, <what>` and keeps earlier lines (not in the overview: overwrite it). Log headings end with `| <tool> (<model>)`,
    commits with `AI-Tool: <tool> (<model>)`. Name only yourself; unknown stays unknown.
 9. Controls: call a hook or gate "active" only if `rules/controls.md` says it was installed
    and checked, with date and evidence.

@@ -8,8 +8,9 @@ README (`scripts/upgrade-project`).
 - **`PROJECT.md` became `wiki/overview.md`**, the one overview page of Karpathy's pattern: the
   project at a glance (what it is, stack, where code, images and files live, how to run and
   deploy). One map instead of two, read right after `WIKI.md` and listed first in
-  `wiki/index.md`. It is memory: the AI keeps it current with `Changed:` lines, never deletes
-  it, and keeps it a short map (lint warns over 80 lines). `AGENTS.md`, `CLAUDE.md` and
+  `wiki/index.md`. Every AI reads it first, so it stays short: only the current state, under
+  60 lines (lint warns). When something changes the old line is overwritten, not appended to;
+  history stays in git and `wiki/log.md`. The page itself is never deleted. `AGENTS.md`, `CLAUDE.md` and
   `GEMINI.md` point to it; `adopt-project` writes the code folders it found there.
 - `wiki/index.md` stays current: `build-index --check`; lint and doctor warn when the catalog
   is out of date. Claude Code's session start now loads the catalog (up to 25 entries) with

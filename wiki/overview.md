@@ -8,9 +8,10 @@ updated_by: scripts/new-project
 ---
 # Overview: {{PROJECT_NAME}}
 
-The project at a glance, the wiki's overview page. Read it right after `wiki/index.md`.
-Keep it a short map (under 80 lines): when the structure changes, update this page and add a
-`Changed:` line; details, reasons and history go in topic pages and `decisions.md`, linked here.
+The project at a glance. Every AI reads it at session start, so keep it short (under 60
+lines): only the current state. When something changes, overwrite the old line with the new
+one; never append history here (git and `wiki/log.md` keep it). Update `updated` and
+`updated_by`. Details and reasons go in topic pages and `decisions.md`, linked here.
 
 ## What this project is
 - Type: {{PROJECT_TYPE}} | Owner: {{OWNER_NAME}} | Started: {{CREATED_DATE}}
@@ -36,6 +37,3 @@ Keep it a short map (under 80 lines): when the structure changes, update this pa
 - Install, run, test, build: (to add the commands)
 - Conventions: `rules/style.md`. Approvals: `rules/owner-rules.md`, `rules/security.md`.
 - Deploy: (to add; only the build output goes public, never `wiki/`, `raw/`, `rules/`)
-
-## Changes
-- (one line per change: Changed: <tool> (<model>), YYYY-MM-DD, <what>)

@@ -330,8 +330,9 @@ def full():
     ov = WIKI / "overview.md"
     if not ov.exists():
         warns.append("wiki/overview.md is missing (the project overview that AGENTS.md points to).")
-    elif len(ov.read_text().splitlines()) > 80:
-        warns.append("wiki/overview.md is over 80 lines: keep it a short map; move details to topic pages.")
+    elif len(ov.read_text().splitlines()) > 60:
+        warns.append("wiki/overview.md is over 60 lines: keep only the current state; overwrite old lines, "
+                     "move details to topic pages.")
 
     page_no_by = []
 

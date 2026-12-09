@@ -159,7 +159,7 @@ project-name/
 | `wiki/handoff.md` | Where things stand: done, pending, risks, files touched. Rewritten each session | AI |
 | `wiki/tasks.md` | Work items (`T-001`, ...), open and done | AI, `wiki-system/scripts/task` |
 | `wiki/log.md` | Dated history, newest at the bottom; each heading ends with the AI tool and model | AI |
-| `wiki/overview.md` | The project at a glance (the overview page of Karpathy's pattern): what it is, stack, architecture, where code, images and files live, how to run and deploy. A short map under 80 lines; the AI keeps it current | AI |
+| `wiki/overview.md` | The project at a glance (the overview page of Karpathy's pattern): what it is, stack, architecture, where code, images and files live, how to run and deploy. A short map of the current state, under 60 lines: outdated lines are overwritten, never piled up (history is in git and the log) | AI |
 | `wiki/index.md` | Catalog of every wiki page: link, one-line summary, date, source count, grouped by type (entities, concepts, comparisons...). The AI starts here to find things | AI, `wiki-system/scripts/build-index` |
 | `wiki/status.md` | Decisions still waiting for you (scope, privacy, retention, ...) | You |
 | `wiki/decisions.md` | Decisions made in this project, with scope and status. Written only after your yes | AI after your OK |
