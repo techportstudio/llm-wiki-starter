@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Manage wiki/tasks.md.
 
-Usage: scripts/task                 list open tasks
-       scripts/task add "text" [--by "Tool (model)"]
+Usage: wiki-system/scripts/task                 list open tasks
+       wiki-system/scripts/task add "text" [--by "Tool (model)"]
                                     add an open task (gets the next ID, e.g. T-004)
-       scripts/task done T-004 [--by "Tool (model)"]
+       wiki-system/scripts/task done T-004 [--by "Tool (model)"]
                                     mark a task done (moves it to Done with today's date)
   --by says which AI tool and model did it (default: $LLM_WIKI_AGENT, else "unknown").
-       scripts/task all             list open and done tasks
-       scripts/task archive [--apply]
+       wiki-system/scripts/task all             list open and done tasks
+       wiki-system/scripts/task archive [--apply]
                                     list (or move to wiki/archive/tasks-YYYY.md) done tasks
                                     older than log_archive_after_days; nothing is deleted
 """
@@ -18,7 +18,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 TASKS = ROOT / "wiki" / "tasks.md"
 ARCHIVE = ROOT / "wiki" / "archive"
 TODAY = dt.date.today().isoformat()
@@ -42,7 +42,7 @@ def archived_ids():
 
 
 def mark_summary_pending(dest, title, count, what):
-    """Same format as scripts/lint: a Summary section the agent fills in after archiving."""
+    """Same format as wiki-system/scripts/lint: a Summary section the agent fills in after archiving."""
     note = f"_Summary pending: {count} {what} archived on {TODAY}. Agent: summarize them here in 3-5 lines.\n"
     if not dest.exists():
         dest.write_text(f"{title}\n\n## Summary\n\n{note}\n## Entries\n\n", encoding="utf-8")
@@ -136,7 +136,7 @@ def main(args):
     if cmd == "add":
         text = " ".join(args[1:]).strip()
         if not text or "\n" in text:
-            sys.exit('task: give one line of text, e.g. scripts/task add "fix login"')
+            sys.exit('task: give one line of text, e.g. wiki-system/scripts/task add "fix login"')
         ids = [int(m.group(2)[2:]) for m in map(LINE.match, lines) if m] + archived_ids()
         tid = f"T-{max(ids, default=0) + 1:03d}"
         insert_at_end_of(lines, "open", f"- [ ] {tid} {text} (added {TODAY} by {by})")
@@ -145,7 +145,7 @@ def main(args):
         return 0
     if cmd == "done":
         if len(args) != 2:
-            sys.exit("task: give one task ID, e.g. scripts/task done T-004")
+            sys.exit("task: give one task ID, e.g. wiki-system/scripts/task done T-004")
         tid = args[1].upper()
         for i, l in enumerate(lines):
             m = LINE.match(l)

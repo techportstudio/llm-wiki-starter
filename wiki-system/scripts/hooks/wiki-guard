@@ -7,7 +7,7 @@ Blocks a commit that:
   - deletes a wiki page (moving or renaming it inside wiki/, e.g. to wiki/archive/, is fine),
   - removes a wiki entry: a decision (## D-0001), lesson (## L-0001), task (T-001),
     source row (| SRC-0001) or log heading (## [YYYY-MM-DD] ...). Moving an entry is fine:
-    if the same entry is added elsewhere in the same commit (e.g. by scripts/cleanup into
+    if the same entry is added elsewhere in the same commit (e.g. by wiki-system/scripts/cleanup into
     wiki/archive/), nothing is reported. Changing an entry's text or status is fine too.
 
 Owner override, for a deletion the owner has approved (agents must never do this):
@@ -20,6 +20,7 @@ import subprocess
 import sys
 
 KEEP_IN_RAW = {"raw/README.md", "raw/private/.gitkeep"}
+LEGACY_KIT = "wiki/_templates/"   # kit templates before 0.6.0 (now wiki-system/templates/), not memory
 KEYS = [
     re.compile(r"^## (D-\d+)\b"),
     re.compile(r"^## (L-\d+)\b"),
@@ -52,7 +53,7 @@ def problems():
         if src.startswith("raw/") and src not in KEEP_IN_RAW and status[0] in "DMR":
             if not (status[0] == "R" and status[1:] == "100" and dst.startswith("raw/")):
                 found.append(f"{src}: files in raw/ are immutable (add new sources instead)")
-        if src.startswith("wiki/") and src.endswith(".md"):
+        if src.startswith("wiki/") and src.endswith(".md") and not src.startswith(LEGACY_KIT):
             if status[0] == "D":
                 found.append(f"{src}: wiki page deleted")
             elif status[0] == "R" and not dst.startswith("wiki/"):
@@ -76,7 +77,7 @@ def problems():
             if k:
                 added.add(k)
     for k, where in removed.items():
-        if k not in added and not where.startswith("wiki/_templates/"):
+        if k not in added and not where.startswith(("wiki-system/templates/", LEGACY_KIT)):
             found.append(f"{where or '(deleted file)'}: entry removed: {k}")
     return found
 
@@ -93,7 +94,7 @@ def main():
     if len(found) > 20:
         print(f"  - ... {len(found) - 20} more", file=sys.stderr)
     print("Entries are never deleted: mark decisions superseded, add a 'Changed:' line, or move\n"
-          "old entries with scripts/cleanup. If the owner approved this deletion, the OWNER runs:\n"
+          "old entries with wiki-system/scripts/cleanup. If the owner approved this deletion, the OWNER runs:\n"
           "  WIKI_GUARD_OWNER_OK=1 git commit ...   (AI agents must never set this)", file=sys.stderr)
     return 1
 

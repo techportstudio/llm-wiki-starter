@@ -1,6 +1,6 @@
 # Plan: keep the wiki system's files apart from the project's own files (kit 0.6.0)
 
-- Status: proposed, 2026-12-10. Nothing is built. The owner approves this plan before any code.
+- Status: built in kit 0.6.0 (2026-12-10). Owner decisions at the end.
 - By: Claude Code (Opus 5.5), 2026-12-10
 - Marks: **checked** = read in the kit on this date (main, 0.5.2); **open** = the owner decides.
 
@@ -122,7 +122,27 @@ now: add starter files only where missing?).
 - Adopted project and migration together. Outside readers: `config.yaml` and `wiki/` unchanged.
 - Windows (Git Bash) and Linux.
 
-## Open questions for the owner
+## As built (differences from the plan above)
+
+- `controls.md` stays one file in the project's `rules/` (this project's register); no
+  separate kit copy.
+- Moving older projects: edited `AGENTS.md`, `rules/owner-rules.md`, `rules/style.md` are not
+  left as they are with a `.kit-new` file (the old `AGENTS.md` would keep pointing at removed
+  scripts). They get the new project version, with every line the project had added kept at
+  the end under "Kept from the old ..."; the old file is backed up. Nothing is lost.
+- `.claude/settings.json` stays kit-managed (it holds the kit's hook paths); an edited copy
+  gets only its kit hook paths rewritten (backup first).
+
+## Owner decisions (2026-12-10)
+
+1. Folder name: `wiki-system/`.
+2. The project's scripts move into it (`wiki-system/scripts/`).
+3. Ask-before rules (commit, push, deploy, spending, packages) become the project's starter
+   defaults in `rules/security.md` and `rules/owner-rules.md`.
+4. The secret scan keeps checking every staged file.
+5. `AGENTS.md` keeps a short summary of the key memory rules, in case a tool skips the link.
+
+## Open questions for the owner (answered above)
 
 1. Kit folder name: `wiki-system/`?
 2. Move the scripts into it too (fewer conflicts with a project's own `scripts/`; commands become

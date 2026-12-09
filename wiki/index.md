@@ -4,7 +4,7 @@ updated: {{CREATED_DATE}}
 ---
 # Wiki index: {{PROJECT_NAME}}
 
-Map of all project memory. Rebuild the page list with `scripts/build-index --apply`.
+Map of all project memory. Rebuild the page list with `wiki-system/scripts/build-index --apply`.
 
 ## Core pages
 - [Status](status.md): current state and pending owner decisions

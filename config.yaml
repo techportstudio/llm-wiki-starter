@@ -5,7 +5,7 @@ project:
   type: "{{PROJECT_TYPE}}"
   owner: "{{OWNER_NAME}}"
   created: "{{CREATED_DATE}}"
-  kit_version: "0.5.2"
+  kit_version: "0.6.0"
 
 paths:
   rulebook: AGENTS.md
@@ -31,10 +31,10 @@ session:
 steps:
   ingest: manual
   query: manual
-  lint: scripts/lint
-  index: scripts/build-index
-  cleanup: scripts/cleanup
-  digest: scripts/digest
+  lint: wiki-system/scripts/lint
+  index: wiki-system/scripts/build-index
+  cleanup: wiki-system/scripts/cleanup
+  digest: wiki-system/scripts/digest
 
 # Provider slots. Leave disabled until the owner approves. Key NAMES only, values go in .env.
 providers: {}

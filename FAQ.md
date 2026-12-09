@@ -10,10 +10,12 @@ self-contained. If you keep a separate knowledge base, it can read a project's w
 outside (read-only); the project itself needs no setting for that and sends nothing.
 
 **How does this relate to Karpathy's LLM wiki?**
-Each project follows it: `raw/` sources, an AI-kept `wiki/`, an index, a log and `AGENTS.md`.
+Each project follows it: `raw/` sources, an AI-kept `wiki/`, an index, a log and the rules
+in `wiki-system/WIKI.md` (the schema), reached from `AGENTS.md`.
 
 **What is filled in at the start?**
-`AGENTS.md`, `rules/`, the scripts and one example skill. The wiki pages start empty.
+`wiki-system/` (the wiki system's rules, scripts and its ingest skill) and the project's own
+starters: a short `AGENTS.md`, `rules/`, `skills/`. The wiki pages start empty.
 
 ## How do I…
 
@@ -25,7 +27,7 @@ Open the new folder in Claude Code, Codex or Gemini.
 **…set it up the first time on a computer?**
 Clone the kit with `git clone`. Projects created with `--git` get the secret check
 automatically. For any other project, Claude Code reminds you, and
-`scripts/setup-security --install-pre-commit` turns it on.
+`wiki-system/scripts/setup-security --install-pre-commit` turns it on.
 
 **…use the kit on a project I started without it?**
 Run `scripts/adopt-project ../my-app` from the kit. It shows a preview first, then adds the
@@ -42,7 +44,7 @@ Files the kit no longer ships are removed only if you never edited them (backed 
 Ask the AI to update the handoff, then commit and push. Next time, open or clone the project.
 
 **…check that everything is set up correctly?**
-Run `scripts/doctor`. It lists what is fine and what needs attention.
+Run `wiki-system/scripts/doctor`. It lists what is fine and what needs attention.
 
 **…mark a lesson that could help other projects?**
 Write it in `wiki/lessons.md` with `shareable: yes`, in neutral words: no voice, code or private
@@ -51,26 +53,34 @@ details. The project sends nothing; you decide if and where it is shared.
 **…add a skill?**
 Your own goes in `skills/own/<name>/SKILL.md`. A downloaded one goes in
 `skills/github/<name>/`, marked reviewed in `skills/github/README.md`. Then run
-`scripts/sync-skills`.
+`wiki-system/scripts/sync-skills`.
 
 **…change a decision?**
 Tell the AI what changed. It shows you the new entry, and after your yes it adds it and marks
 the old one superseded.
 
 **…add a task?**
-Run `scripts/task add "text"`, or just ask the AI. Mark one finished with `scripts/task done T-001`.
+Run `wiki-system/scripts/task add "text"`, or just ask the AI. Mark one finished with `wiki-system/scripts/task done T-001`.
 
 **…remove a skill?**
 Delete its folder from `skills/own/` or `skills/github/`, plus its row in the table, and run
-`scripts/sync-skills`. The copies in `.claude/skills/` and `.agents/skills/` are removed too.
+`wiki-system/scripts/sync-skills`. The copies in `.claude/skills/` and `.agents/skills/` are removed too.
 
 **…run the scripts on Windows?**
-Use Git Bash. If `python3` is not found, run `scripts/py scripts/<name>`.
+Use Git Bash. If `python3` is not found, run `wiki-system/scripts/py scripts/<name>`.
 
 ## Where does it go?
 
+**What is `wiki-system/`, and can I change it?**
+The wiki system itself: its rulebook (`WIKI.md`), memory safety, prompts, templates, its own
+skill and its scripts. It is the same in every project and only a kit upgrade changes it; AI
+tools are blocked from editing it, and nothing about your project goes there. Your project's
+own rules, style, skills, architecture and workflow go in `AGENTS.md` (section 4), `rules/`
+and `skills/`. The wiki system governs only the memory (`wiki/`, `raw/`) and never overrides
+them; only its memory safety rules (no deleting memory, no secrets in memory) always apply.
+
 **Rules, decisions or skills?**
-Rules (`rules/`) are limits. Decisions (`wiki/decisions.md`) are this project's choices.
+The project's rules (`rules/`) are limits. Decisions (`wiki/decisions.md`) are this project's choices.
 Skills (`skills/`) are reusable how-to recipes.
 
 **A rule just for this project?**
@@ -107,7 +117,8 @@ It says "I'm guessing" instead of stating a guess as fact, and keeps working.
 No. It becomes a decision only after you confirm it and its scope.
 
 **How does it find things?**
-It reads `AGENTS.md`, the handoff, the tasks and `wiki/index.md`, then only the pages it needs.
+It reads `AGENTS.md`, `wiki-system/WIKI.md`, the handoff, the tasks and `wiki/index.md`,
+then only the pages it needs.
 
 **Can something get lost?**
 Only what was never written down. Say "record this" for anything important.
@@ -116,7 +127,7 @@ Only what was never written down. Say "record this" for anything important.
 No. The commit check blocks any commit that deletes a wiki page, decision, lesson, task,
 source or log entry, or changes a file in `raw/`, whichever AI tool makes it. In Claude Code
 the edit is blocked even before that. Old entries are only moved to `wiki/archive/` by
-`scripts/cleanup`, after your OK. If you really want something deleted, you commit it
+`wiki-system/scripts/cleanup`, after your OK. If you really want something deleted, you commit it
 yourself with `WIKI_GUARD_OWNER_OK=1 git commit`.
 
 **I use Claude, Codex and Gemini on one project. Can I see which one did what?**
@@ -125,7 +136,7 @@ Yes. Every entry says who wrote it (`By: Codex (gpt-5), 2026-12-09`), changes ad
 Each AI writes its own name, so treat it as a statement; Git history is the check.
 
 **Why don't I get reminders in Codex or Gemini?**
-The automatic reminders run only in Claude Code. In other tools, run `scripts/doctor`.
+The automatic reminders run only in Claude Code. In other tools, run `wiki-system/scripts/doctor`.
 
 **Another AI tool or computer?**
 Push the project to its own private repo, clone it there and open it. `AGENTS.md` leads the way.
@@ -139,7 +150,7 @@ Deleting it from Git history isn't enough on its own. Follow `rules/incident.md`
 ## Upkeep
 
 **Will files grow too big?**
-No. Sessions load only the latest parts, and the monthly `scripts/cleanup` archives the rest.
+No. Sessions load only the latest parts, and the monthly `wiki-system/scripts/cleanup` archives the rest.
 
 **Kit updates for an old project?**
 Run `scripts/upgrade-project` from the kit. It shows a preview first and never overwrites your edits.

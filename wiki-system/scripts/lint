@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Wiki lint: reports problems and proposes repairs. Never rewrites content.
 
-Usage: scripts/lint                     full report (exit 1 if errors found)
-       scripts/lint --stale-only        pages not updated for stale_flag_after_days
-       scripts/lint --archive-log [--apply]
+Usage: wiki-system/scripts/lint                     full report (exit 1 if errors found)
+       wiki-system/scripts/lint --stale-only        pages not updated for stale_flag_after_days
+       wiki-system/scripts/lint --archive-log [--apply]
                                         list (or move to wiki/archive/) log entries
                                         older than log_archive_after_days
 """
@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 WIKI = ROOT / "wiki"
 TODAY = dt.date.today()
 DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")

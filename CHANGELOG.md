@@ -4,6 +4,45 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.6.0 (2026-12-10)
+- **The wiki system and the project no longer share files.** Everything the wiki system needs
+  (its rulebook, memory safety, wiki writing style, prompts, page templates, its
+  `ingest-source` skill and all project scripts and hooks) moved into `wiki-system/`. It is the
+  same in every project, only a kit upgrade changes it, the Claude Code hook blocks AI edits
+  to it, and nothing about the project is written there. Plan:
+  `.kit/plans/2026-12-10-separate-kit-from-project.md`.
+- **`AGENTS.md` is now the project's own short file**: it sends every tool to
+  `wiki-system/WIKI.md`, repeats the key memory rules in case a tool does not follow the
+  link, states the scope (the wiki system governs only the memory; architecture, code, design,
+  style, workflow and git practice follow the project's own rules, never overridden; memory
+  safety always applies, conflicts are reported to the owner) and has a section for the
+  project's notes and code location.
+- `rules/safety.md` is split: memory safety (S2, S3, S4, S9, no deleting memory) in
+  `wiki-system/safety.md`; the project's starter defaults (S1, S5 to S8: secrets in code,
+  packages, running code, incidents, asking before commit, push, deploy or spending) in the
+  new `rules/security.md`. `rules/style.md` keeps only the project's voice and conventions;
+  how wiki pages are written is in `wiki-system/style.md`.
+- **Commands moved**: `scripts/<name>` is now `wiki-system/scripts/<name>` in projects. The
+  kit's top-level `scripts/` holds only the kit tools (`new-project`, `upgrade-project`,
+  `adopt-project`); projects get none of them.
+- **`upgrade-project`**: since 0.6.0 the project's own files (`AGENTS.md`, `CLAUDE.md`,
+  `GEMINI.md`, `README.md`, `rules/`, the skills READMEs, `.gitignore`, `.gitattributes`,
+  `.env.example`) are never touched. Moving an older project to 0.6.0: kit files go to
+  `wiki-system/` (old copies removed only if unedited, always backed up, empty folders
+  removed); `AGENTS.md`, `rules/owner-rules.md` and `rules/style.md` get the new project versions
+  with every line the project had added kept at the end ("Kept from the old ...") and the old
+  file backed up; the kit's hook paths in `.claude/settings.json` and the kit's own
+  `.git/hooks/pre-commit` are moved (a different hook is reported, not changed); in memory
+  pages only the kit's own lines get the new paths. `wiki-guard` lets the old
+  `wiki/_templates/` move out of `wiki/`.
+- **`adopt-project`**: `wiki-system/` is reserved; a project's own `scripts/` folder no longer
+  conflicts; `AGENTS.md` records the code folders it found.
+- `sync-skills` loads the wiki system's skills from `wiki-system/skills/` plus the project's
+  approved `skills/`. `config.yaml` stays in place with the same fields.
+- Smoke tests: new layout (short `AGENTS.md`, no project text in `wiki-system/`, hook blocks
+  edits to `wiki-system/`), an upgrade from v0.5.2 that keeps the project's lines, moves the
+  hooks and passes the commit guard, and adopting with a project's own `scripts/` folder.
+
 ## 0.5.2 (2026-12-09)
 - **New `scripts/adopt-project` (kit only).** Brings a project started without the kit to the
   kit: preview first, `--apply` after you agree. Only new files are added; the project's own

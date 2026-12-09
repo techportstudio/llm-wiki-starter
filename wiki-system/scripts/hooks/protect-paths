@@ -3,7 +3,7 @@
 
 On by default in .claude/settings.json (since kit 0.5.1). Reads the tool call as JSON on
 stdin; exit code 2 blocks the call and shows the message to the agent. Blocks:
-  - edits to rules/, skills/, .env, and to existing files in raw/ (new raw/ files are fine);
+  - edits to wiki-system/ (kit files: only kit upgrades change them), rules/, skills/, .env, and to existing files in raw/ (new raw/ files are fine);
   - edits of wiki pages that remove an entry: a decision (## D-0001), lesson (## L-0001),
     task (T-001), source row (| SRC-0001) or log heading (## [YYYY-MM-DD] ...);
   - shell commands that skip or override the commit guard (--no-verify,
@@ -15,7 +15,7 @@ import os
 import re
 import sys
 
-PROTECTED = ("rules/", "skills/", "raw/")
+PROTECTED = ("wiki-system/", "rules/", "skills/", "raw/")
 KEYS = [re.compile(p, re.M) for p in (r"^## (D-\d+)\b", r"^## (L-\d+)\b", r"^- \[[ x]\] (T-\d+)\b",
                                        r"^\|\s*(SRC-\d+)\s*\|", r"^(## \[\d{4}-\d{2}-\d{2}\] .*?)\s*$")]
 
@@ -58,6 +58,8 @@ rel = os.path.relpath(os.path.abspath(path), root).replace(os.sep, "/")
 
 if rel == ".env" or (rel.startswith(".env.") and rel != ".env.example"):
     block(f"{rel} holds secrets and is protected.")
+if rel.startswith("wiki-system/"):
+    block(f"{rel} is a kit file of the wiki system. Only a kit upgrade (upgrade-project) changes it.")
 if any(rel.startswith(p) for p in PROTECTED):
     if rel.startswith("raw/") and tool == "Write" and not os.path.exists(path):
         sys.exit(0)   # adding a brand-new source to raw/ is allowed; changing one is not
@@ -82,5 +84,5 @@ if rel.startswith("wiki/") and rel.endswith(".md") and not rel.startswith("wiki/
     if gone:
         block(f"this edit would remove entries from {rel}: {', '.join(gone[:5])}. Entries are never "
               "deleted: mark decisions superseded or add a 'Changed:' line. Old entries move to "
-              "wiki/archive/ only through scripts/cleanup, after the owner agrees.")
+              "wiki/archive/ only through wiki-system/scripts/cleanup, after the owner agrees.")
 sys.exit(0)

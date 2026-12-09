@@ -113,19 +113,20 @@ cleanup() {
 trap cleanup EXIT
 
 # Copy the kit, leaving out VCS data, secrets, caches and kit-only files.
-# .env.example is the only .env file that is copied. scripts/new-project stays in the
-# kit: it needs .kit/, which projects do not get.
+# .env.example is the only .env file that is copied. The top-level scripts/ folder
+# (new-project, upgrade-project, adopt-project) stays in the kit: the project's tools are in
+# wiki-system/scripts/.
 # Folders are copied too, so empty ones survive. Symlinks are not followed or copied.
 copy_list() {   # $1 = find type (f, d or l)
   ( cd "$KIT_ROOT" && find . -mindepth 1 \
-      \( -path './.git' -o -path './.kit' -o -path './.github' -o -path './tests' -o -path './raw/private' \
+      \( -path './.git' -o -path './.kit' -o -path './.github' -o -path './tests' -o -path './scripts' -o -path './raw/private' \
          -o -name node_modules -o -name __pycache__ \) -prune -o \
       -type "$1" \
       ! -name '.env' ! \( -name '.env.*' ! -name '.env.example' \) ! -name '*.env' ! -name '.envrc' \
       ! -name '*.pem' ! -name '*.key' ! -name '*.p12' ! -name '*.pfx' ! -name '*.kdbx' \
       ! -name 'id_rsa*' ! -name 'id_dsa*' ! -name 'id_ecdsa*' ! -name 'id_ed25519*' \
       ! -name 'credentials*.json' ! -name 'secrets*.json' ! -name '*.zip' \
-      ! -path './README.md' ! -path './CHANGELOG.md' ! -path './FAQ.md' ! -path './STRUCTURE.md' ! -path './scripts/new-project' ! -path './scripts/upgrade-project' ! -path './scripts/adopt-project' -print0 )
+      ! -path './README.md' ! -path './CHANGELOG.md' ! -path './FAQ.md' ! -path './STRUCTURE.md' -print0 )
 }
 copy_list d | while IFS= read -r -d '' d; do mkdir -p "$DEST/$d"; done
 copy_list f | while IFS= read -r -d '' f; do
@@ -143,26 +144,23 @@ cp "$KIT_ROOT/.kit/README.project.md" "$DEST/README.md"   # project README (the 
 # grep exits 1 when no file has a placeholder; that is not an error.
 esc() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
 N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
-# Only the top-level scripts/ folder is skipped (its code uses '{{' on purpose).
+# The wiki system's scripts are skipped (their code uses '{{' on purpose).
 { grep -rlI '{{' "$DEST" 2>/dev/null || true; } | while IFS= read -r f; do
-  case "$f" in "$DEST"/scripts/*) continue ;; esac
+  case "$f" in "$DEST"/wiki-system/scripts/*) continue ;; esac
   sed -e "s|{{PROJECT_NAME}}|$N|g" -e "s|{{PROJECT_TYPE}}|$T|g" \
       -e "s|{{OWNER_NAME}}|$O|g" -e "s|{{CREATED_DATE}}|$D|g" "$f" > "$f.tmp.$$"
   cat "$f.tmp.$$" > "$f" && rm -f "$f.tmp.$$"
 done
-chmod +x "$DEST"/scripts/setup-security \
-         "$DEST"/scripts/search "$DEST"/scripts/task "$DEST"/scripts/doctor "$DEST"/scripts/sync-skills "$DEST"/scripts/py \
-         "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
-         "$DEST"/scripts/hooks/* 2>/dev/null || true
+chmod +x "$DEST"/wiki-system/scripts/* "$DEST"/wiki-system/scripts/hooks/* 2>/dev/null || true
 
 # Make approved skills load in Claude Code (.claude/skills) and Codex/Gemini (.agents/skills).
-bash "$DEST/scripts/py" "$DEST/scripts/sync-skills" --quiet >/dev/null || echo "new-project: skills not synced (run scripts/sync-skills)" >&2
+bash "$DEST/wiki-system/scripts/py" "$DEST/wiki-system/scripts/sync-skills" --quiet >/dev/null || echo "new-project: skills not synced (run wiki-system/scripts/sync-skills)" >&2
 
 if [ "$GIT_INIT" -eq 1 ]; then
   git -C "$DEST" init -q
   echo "Initialized empty Git repository (no commit made)."
   # Turn on the kit's own secret check (rule S2) so it can't be forgotten.
-  cp "$DEST/scripts/hooks/pre-commit" "$DEST/.git/hooks/pre-commit" && chmod +x "$DEST/.git/hooks/pre-commit" &&
+  cp "$DEST/wiki-system/scripts/hooks/pre-commit" "$DEST/.git/hooks/pre-commit" && chmod +x "$DEST/.git/hooks/pre-commit" &&
     echo "Installed the pre-commit secret check (blocks .env files and keys in commits)."
 fi
 
@@ -180,6 +178,7 @@ MSG
 cat <<MSG
 Next steps (owner):
   1. Review pending decisions in wiki/status.md.
-  2. Run scripts/setup-security to check secret protection.
-  3. Drop sources into raw/ and ask your agent to ingest them (prompts/ingest.md).
+  2. Run wiki-system/scripts/setup-security to check secret protection.
+  3. Add the project's own rules to rules/ and AGENTS.md (section 4).
+  4. Drop sources into raw/ and ask your agent to ingest them (wiki-system/prompts/ingest.md).
 MSG

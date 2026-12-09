@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Make approved skills from skills/ load automatically in Claude Code, Codex and Gemini CLI.
+"""Make the wiki system's skills and approved skills from skills/ load automatically in Claude Code, Codex and Gemini CLI.
 
-Usage: scripts/sync-skills            copy approved skills into .claude/skills/ and .agents/skills/
-       scripts/sync-skills --check    show what would change, change nothing
-       scripts/sync-skills --quiet    print only changes (used by the session-start hook)
+Usage: wiki-system/scripts/sync-skills            copy approved skills into .claude/skills/ and .agents/skills/
+       wiki-system/scripts/sync-skills --check    show what would change, change nothing
+       wiki-system/scripts/sync-skills --quiet    print only changes (used by the session-start hook)
 
 Approved means:
+  wiki-system/skills/<name>/SKILL.md  the wiki system's own skills (kit)
   skills/own/<name>/SKILL.md     every folder (this folder is protected: owner-approved)
   skills/github/<name>/SKILL.md  only if skills/github/README.md has a row for <name>
                                  with the "Reviewed by" column filled in
@@ -20,7 +21,7 @@ import shutil
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "skills"
 DESTS = [ROOT / ".claude" / "skills", ROOT / ".agents" / "skills"]
 MARK = ".from-kit"
@@ -46,8 +47,7 @@ def reviewed_github():
 def approved():
     found, skipped = {}, []
     reviewed = reviewed_github()
-    for kind in ("own", "github"):
-        base = SRC / kind
+    for kind, base in (("kit", ROOT / "wiki-system" / "skills"), ("own", SRC / "own"), ("github", SRC / "github")):
         if not base.is_dir():
             continue
         for d in sorted(p for p in base.iterdir() if p.is_dir()):
@@ -86,7 +86,7 @@ def main(args):
                 continue
             if dest.exists() and same(src, dest):
                 continue
-            changes.append(f"{'update' if dest.exists() else 'add'} {where}/{name} (from skills/{src.parent.name}/{name})")
+            changes.append(f"{'update' if dest.exists() else 'add'} {where}/{name} (from {src.parent.relative_to(ROOT).as_posix()}/{name})")
             if not check:
                 if dest.exists():
                     shutil.rmtree(dest)
