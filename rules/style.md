@@ -1,7 +1,7 @@
 # Style and voice (PROTECTED)
 
 This project's voice stays inside this project. Never copy it to other projects
-or to the central inbox.
+or anywhere outside the project.
 
 ## Wiki writing
 - Plain Markdown, short sections, relative links.

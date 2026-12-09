@@ -133,6 +133,135 @@ def archive_log(apply):
     print("  Moved to wiki/archive/ (nothing deleted).")
 
 
+LOG_TYPES = "ingest|query|lint|decision|handoff|setup"
+
+
+def blocks(text, prefix):
+    """[(id, title, body)] for '## <prefix>-NNNN | title' entries, HTML comments (templates) removed."""
+    text = re.sub(r"(?s)<!--.*?-->", "", text)
+    return [(m.group(1), m.group(2).strip(), m.group(3)) for m in
+            re.finditer(rf"(?ms)^## ({prefix}-\d+)\s*\|\s*([^\n]*)\n(.*?)(?=^## |\Z)", text)]
+
+
+def field(body, name):
+    """Value after '<name>:' in an entry ('' if empty, None if the field is missing)."""
+    m = re.search(rf"(?im)(?:^-\s*|\|\s*){re.escape(name)}:[ \t]*([^|\n]*)", body)
+    return None if m is None else m.group(1).strip()
+
+
+def table_rows(text):
+    """Cells of Markdown table rows after the header separator, comments removed."""
+    rows, seen_sep = [], False
+    for line in re.sub(r"(?s)<!--.*?-->", "", text).splitlines():
+        if not line.startswith("|"):
+            seen_sep = False
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
+            seen_sep = True
+        elif seen_sep:
+            rows.append(cells)
+    return rows
+
+
+def entry_checks(warns):
+    """Format of the entries inside the core pages. Warnings only."""
+    def page(name):
+        f = WIKI / name
+        return f.read_text(errors="replace") if f.exists() else ""
+
+    # 1. Decisions
+    ds = blocks(page("decisions.md"), "D")
+    ids = [d for d, _, _ in ds]
+    for did, title, b in ds:
+        where = f"wiki/decisions.md {did}"
+        missing = [n for n in ("Date", "Status", "Decision", "Scope", "Applies to", "Owner's words")
+                   if not field(b, n)]
+        if missing:
+            warns.append(f"{where}: missing {', '.join(missing)} (ask the owner; never invent)")
+        st = field(b, "Status") or ""
+        m = re.match(r"superseded by (D-\d+)", st)
+        if st and not re.match(r"(active|superseded by D-\d+|dropped)\b", st):
+            warns.append(f"{where}: status '{st}' is not active, superseded by D-000X or dropped")
+        elif m and m.group(1) not in ids:
+            warns.append(f"{where}: superseded by {m.group(1)}, which does not exist")
+        sc = field(b, "Scope") or ""
+        if sc and not re.match(r"(whole project|specific)\b", sc):
+            warns.append(f"{where}: scope '{sc}' is not 'whole project' or 'specific'")
+    for d in sorted({d for d in ids if ids.count(d) > 1}):
+        warns.append(f"wiki/decisions.md: {d} used more than once")
+
+    # 2. Lessons
+    ls = blocks(page("lessons.md"), "L")
+    lids = [l for l, _, _ in ls]
+    for lid, title, b in ls:
+        where = f"wiki/lessons.md {lid}"
+        missing = [n for n in ("Date", "Evidence", "Tag", "Lesson", "shareable") if not field(b, n)]
+        if missing:
+            warns.append(f"{where}: missing {', '.join(missing)}")
+        tag = field(b, "Tag") or ""
+        if tag and tag.upper() not in ("VERIFIED", "GUESSED"):
+            warns.append(f"{where}: tag '{tag}' is not VERIFIED or GUESSED")
+        sh = field(b, "shareable") or ""
+        if sh and sh.lower() not in ("yes", "no"):
+            warns.append(f"{where}: shareable '{sh}' is not yes or no")
+        if not title:
+            warns.append(f"{where}: no title after '|'")
+    for l in sorted({l for l in lids if lids.count(l) > 1}):
+        warns.append(f"wiki/lessons.md: {l} used more than once")
+
+    # 3. Tasks
+    tids = []
+    for line in page("tasks.md").splitlines():
+        if re.match(r"^\s*- \[", line):
+            m = re.match(r"^- \[( |x)\] (T-\d{3,}) \S", line)
+            if not m:
+                warns.append(f"wiki/tasks.md: not in '- [ ] T-001 text' format: {line.strip()[:60]}")
+            else:
+                tids.append(m.group(2))
+    for t in sorted({t for t in tids if tids.count(t) > 1}):
+        warns.append(f"wiki/tasks.md: {t} used more than once")
+
+    # 4. Log
+    for line in page("log.md").splitlines():
+        if line.startswith("## ") and "{{" not in line and not re.match(
+                rf"^## \[\d{{4}}-\d{{2}}-\d{{2}}\] ({LOG_TYPES}) \| \S", line):
+            warns.append(f"wiki/log.md: heading not in '## [YYYY-MM-DD] <{LOG_TYPES}> | title' format: {line[:60]}")
+
+    # 5. Catalog
+    for cells in table_rows(page("catalog.md")):
+        name = cells[0] if cells else "?"
+        if len(cells) < 5 or not all(cells[i] for i in (0, 1, 3)):
+            warns.append(f"wiki/catalog.md: '{name}' needs Name, Path and Dependencies")
+        elif "://" not in cells[1] and not (ROOT / cells[1].strip("`")).exists():
+            warns.append(f"wiki/catalog.md: '{name}' path not found: {cells[1]}")
+
+    # 6. Sources
+    sids = []
+    for cells in table_rows(page("sources.md")):
+        sid = cells[0] if cells else "?"
+        sids.append(sid)
+        if not re.fullmatch(r"SRC-\d{4,}", sid):
+            warns.append(f"wiki/sources.md: ID '{sid}' is not SRC-0001 style")
+        if len(cells) < 8 or not all(cells[i] for i in (1, 2, 5, 6)):
+            warns.append(f"wiki/sources.md: {sid} needs Title, Origin, Captured date and Raw path")
+        elif not DATE_RE.search(cells[5]):
+            warns.append(f"wiki/sources.md: {sid} captured date is not YYYY-MM-DD")
+    for x in sorted({x for x in sids if sids.count(x) > 1}):
+        warns.append(f"wiki/sources.md: {x} used more than once")
+
+    # 7. Proposals (older kits' upward drafts, which have a '- **Kind:**' field, are skipped)
+    for f in sorted((WIKI / "proposals").glob("*.md")):
+        t = f.read_text(errors="replace")
+        if f.name == "README.md" or re.search(r"(?m)^- \*\*Kind:\*\*", t):
+            continue
+        st = re.search(r"(?mi)^\**status\**:\**\s*`?(\w+)", t)
+        if not st:
+            warns.append(f"{rel(f)}: no status line (proposed, approved, rejected or applied)")
+        elif st.group(1).lower() not in ("proposed", "approved", "rejected", "applied"):
+            warns.append(f"{rel(f)}: status '{st.group(1)}' is not proposed, approved, rejected or applied")
+
+
 def full():
     errors, warns = [], []
     rb = ROOT / "AGENTS.md"
@@ -202,6 +331,8 @@ def full():
         if f.is_file() and f.name not in ("README.md", ".gitkeep") and "private" not in f.relative_to(raw).parts[:1]:
             if rel(f) not in sources_index:
                 warns.append(f"{rel(f)}: not registered in wiki/sources.md (needs ingest).")
+
+    entry_checks(warns)
 
     print(f"Wiki lint {TODAY}: {len(errors)} error(s), {len(warns)} warning(s)")
     for e in errors:

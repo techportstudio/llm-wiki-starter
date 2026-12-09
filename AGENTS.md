@@ -8,8 +8,6 @@ This file is the single source of truth for every AI agent. Keep it under 100 li
 2. `wiki/handoff.md` (last session) and the open tasks in `wiki/tasks.md`.
 3. `wiki/index.md` (map of all memory pages) and the last 5 entries of `wiki/log.md`.
 4. Only the `wiki/` pages the current task needs. `scripts/search WORDS` finds them.
-5. The central Second Brain only when cross-project knowledge is explicitly needed
-   (`scripts/search --central WORDS`, read-only).
 Claude Code loads items 2-3 automatically at session start (`scripts/hooks/session-memory`).
 
 ## Layout
@@ -39,11 +37,10 @@ Claude Code loads items 2-3 automatically at session start (`scripts/hooks/sessi
    and carry on; don't stop to ask about every guess. Ask only before rule 3 actions or a decision.
 8. Conflicts: keep disagreeing evidence side by side with attribution and dates.
 9. Size: wiki pages under 150 lines; split and link when longer.
-10. Upward only: share reviewed, neutral lessons to the central inbox via proposal
-    files (`scripts/new-lesson` or `scripts/new-entry`, then `scripts/send-upward` after
-    owner review). For code, describe it and say where it lives; never copy it upward.
-    Never tick the privacy checklist or send for the owner without their OK.
-    Never auto-copy central guidance into this project.
+10. Self-contained: this project has no built-in link to other projects or outside
+    knowledge bases. Never auto-copy outside guidance in; never send anything out (rule 6).
+    A lesson that could help elsewhere gets `shareable: yes` in `wiki/lessons.md`
+    (neutral wording; describe code and say where it lives, never paste it).
 11. Controls: only call a hook, scanner or gate "active" if `rules/controls.md` says
     it was installed and checked, with date and evidence.
 

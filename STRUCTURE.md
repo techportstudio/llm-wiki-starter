@@ -2,23 +2,23 @@
 
 | | Folders | Files | Size |
 |---|---|---|---|
-| A new project made with the kit | 27 | 68 | about 105 KB |
-| The template (this kit repository) | 25 | 71 | about 165 KB |
+| A new project made with the kit | 27 | 62 | about 80 KB |
+| The template (this kit repository) | 25 | 65 | about 145 KB |
 
 Files by type:
 
 | Type | New project | Template (kit repository) |
 |---|---|---|
 | Markdown pages (`.md`) | 37 | 39 |
-| Scripts (`scripts/`, including 3 hooks) | 19 | 21 |
+| Scripts (`scripts/`, including 3 hooks) | 13 | 15 |
 | Test script (`tests/`) | 0 | 1 |
 | Settings (`.json`) | 2 | 2 |
 | Settings (`.yaml`, `.yml`) | 1 | 2 |
 | Git and setup files (`.gitignore`, `.gitattributes`, `.env.example`) | 3 | 3 |
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
-| **Total** | **68** | **71** |
+| **Total** | **62** | **65** |
 
-All plain text: no images or large files. Counted for kit version 0.4.6; a project grows only
+All plain text: no images or large files. Counted for kit version 0.5.0; a project grows only
 with what you add.
 
 Every folder and file in a project created with `scripts/new-project`, and what each one is
@@ -37,7 +37,6 @@ flowchart TD
   subgraph A["1. Setup (once per project)"]
     NP["scripts/new-project"] --> CFG["config.yaml, AGENTS.md, rules/"]
     NP --> SK["skills/ copied to .claude/skills/ and .agents/skills/"]
-    NP --> REG["wiki/proposals/: registration draft"]
   end
   subgraph B["2. Every session"]
     START["Session start: AGENTS.md, then wiki/handoff.md, tasks.md, index.md, log.md"] --> WORK
@@ -52,26 +51,20 @@ flowchart TD
     DOC["scripts/doctor: health check"]
     UP["kit scripts/upgrade-project: newer kit version"]
   end
-  subgraph D["4. Up to the Second Brain"]
-    DRAFT["wiki/proposals/: lessons, tools, code, sources"] --> SEND["scripts/send-upward<br/>after your review"]
-  end
   CFG --> START
-  REC -. reusable .-> DRAFT
-  REG --> SEND
-  SEND --> INBOX[("second-brain/inbox/")]
 ```
 
 ### Every folder, with the steps that use it
 
 Step numbers: **1** Setup · **2** Session start · **3** Work · **4** Record · **5** Session end ·
-**6** Upkeep · **7** Up to the Second Brain · **R** Rules, always apply · **S** Optional slot.
+**6** Upkeep · **R** Rules, always apply · **S** Optional slot.
 
 ```text
 project-name/
 ├── AGENTS.md                Rulebook; every AI reads it first                  [1] [2] [R]
 ├── CLAUDE.md, GEMINI.md     Pointers to AGENTS.md for Claude and Gemini        [2]
 ├── README.md                The project's own short README                     [1]
-├── config.yaml              Name, type, owner, kit version, Second Brain path  [1] [6] [7]
+├── config.yaml              Name, type, owner, kit version                     [1] [6]
 ├── .env.example             Key names only; real keys go in .env               [1] [R]
 ├── .gitignore               Keeps .env, keys, raw/private/ out of Git          [5] [R]
 ├── .gitattributes           Same line endings on every computer                [5]
@@ -85,15 +78,15 @@ project-name/
 │   ├── log.md               Dated history                                      [2] [5] [6]
 │   ├── index.md             Map of all wiki pages                              [2] [3]
 │   ├── status.md            Decisions still waiting for you                    [1] [2]
-│   ├── decisions.md         Decisions, written after your OK                   [4] [7]
-│   ├── lessons.md           Lessons learned                                    [4] [7]
-│   ├── catalog.md           Reusable components and scripts                    [4] [7]
+│   ├── decisions.md         Decisions, written after your OK                   [4]
+│   ├── lessons.md           Lessons learned; neutral ones marked shareable     [4]
+│   ├── catalog.md           Reusable components and scripts                    [4]
 │   ├── sources.md           Index of sources (SRC-0001, ...)                   [3]
 │   ├── sources/             One summary per source                             [3]
 │   ├── topics/              Topic pages built from the sources                 [3]
 │   ├── _templates/          Templates for source and topic pages               [3]
 │   ├── archive/             Old log entries and done tasks, summarized         [6]
-│   └── proposals/           Drafts for the Second Brain; rule-change proposals [1] [7] [R]
+│   └── proposals/           Proposed changes to rules/ and skills/             [R]
 ├── rules/                   Protected limits                                   [R]
 │   ├── safety.md            S1 to S9                                           [R]
 │   ├── owner-rules.md       What needs your OK; your project rules             [R]
@@ -112,25 +105,22 @@ project-name/
 ├── providers/               Empty slot: external services; needs your OK       [S] [R]
 ├── examples/                Inactive extras (path-protection hook)             [S]
 └── scripts/
-    ├── new-entry, new-lesson, register-project, send-upward, link-second-brain [7]
     ├── task, search                                                            [3] [4]
     ├── doctor, lint, build-index, digest, cleanup, setup-security              [6]
     ├── sync-skills                                                             [1] [2]
-    ├── py, _upward.sh       Helpers used by the other scripts
+    ├── py                   Runs Python scripts on any OS
     └── hooks/               session-memory [2] [5], pre-commit [5] [R], protect-paths [R]
 
-second-brain/inbox/          Outside the project: the only place anything is sent  [7]
 ```
 
 | Step | What happens |
 |---|---|
-| 1. Setup | `new-project` fills `config.yaml` and the placeholders, copies `rules/` and `skills/`, syncs skills, links the Second Brain and drafts the registration |
+| 1. Setup | `new-project` fills `config.yaml` and the placeholders, copies `rules/` and `skills/` and syncs skills |
 | 2. Session start | The AI reads `AGENTS.md`, the handoff, open tasks, the index and the recent log; Claude Code hooks also show reminders |
 | 3. Work | Sources go into `raw/` and are summarized in `wiki/sources/` and `wiki/topics/`; code goes in `src/`; deliverables in `output/` |
 | 4. Record | Tasks, lessons and reusable components are written down; decisions only after your OK |
 | 5. Session end | The handoff is rewritten and the log gets an entry; commit and push after your OK |
 | 6. Upkeep | Monthly cleanup to `wiki/archive/`, health checks with `doctor`, kit upgrades with `upgrade-project` |
-| 7. Up to the Second Brain | Reviewed drafts in `wiki/proposals/` go to the Second Brain's `inbox/` with `send-upward` |
 | R. Rules | `rules/`, `AGENTS.md` and the protected folders set the limits for every step |
 | S. Slots | `engines/`, `providers/` and `examples/` stay inactive until you add or enable something |
 
@@ -141,7 +131,7 @@ second-brain/inbox/          Outside the project: the only place anything is sen
 | `AGENTS.md` | The rulebook. Every AI tool reads it first, every session | Protected |
 | `CLAUDE.md`, `GEMINI.md` | One-line pointers that send Claude and Gemini to `AGENTS.md` (Codex reads `AGENTS.md` directly) | Kit |
 | `README.md` | The project's own short README | You |
-| `config.yaml` | Project name, type, owner, kit version and the Second Brain inbox path | Script, you |
+| `config.yaml` | Project name, type, owner, kit version and settings | Script, you |
 | `.env.example` | Key **names** only. Copy it to `.env` for the real values; `.env` is never committed | You |
 | `.gitignore` | Keeps `.env`, key files, `raw/private/` and caches out of Git | Kit |
 | `.gitattributes` | Unix line endings on every computer | Kit |
@@ -165,14 +155,14 @@ second-brain/inbox/          Outside the project: the only place anything is sen
 | `wiki/index.md` | Map of every wiki page. The AI starts here to find things | AI, `scripts/build-index` |
 | `wiki/status.md` | Decisions still waiting for you (scope, privacy, retention, ...) | You |
 | `wiki/decisions.md` | Decisions made in this project, with scope and status. Written only after your yes | AI after your OK |
-| `wiki/lessons.md` | Lessons learned in this project | AI |
+| `wiki/lessons.md` | Lessons learned in this project. Neutral ones are marked `shareable: yes`; the owner decides if and where to share them | AI |
 | `wiki/catalog.md` | Reusable components and scripts in this project | AI |
 | `wiki/sources.md` | Index of every source in `raw/` (`SRC-0001`, ...) | AI |
 | `wiki/sources/` | One summary page per source (starts empty; `.gitkeep` only keeps the folder in Git) | AI |
 | `wiki/topics/` | Topic pages built from the sources, with links back to them (starts empty) | AI |
 | `wiki/_templates/source.md`, `topic.md` | Templates the AI copies for each new source page and topic page | Kit |
 | `wiki/archive/` | Old log entries and done tasks moved by the monthly cleanup, each with a summary (starts empty) | Script, AI |
-| `wiki/proposals/` | Drafts for the Second Brain, and proposed changes to `rules/` or `skills/` | AI, you review |
+| `wiki/proposals/` | Proposed changes to `rules/` or `skills/` | AI, you review |
 
 ## Rules: `rules/` (protected)
 
@@ -212,20 +202,14 @@ second-brain/inbox/          Outside the project: the only place anything is sen
 |---|---|
 | `doctor` | One health check. Reports only, changes nothing |
 | `task` | Add, finish, list and archive tasks |
-| `search` | Search the wiki; `--central` also searches the Second Brain (read-only) |
-| `lint` | Wiki health report. Proposes repairs, never rewrites |
+| `search` | Search the wiki |
+| `lint` | Wiki health report, including entry formats (decisions, lessons, tasks, log, catalog, sources, proposals). Proposes repairs, never rewrites |
 | `build-index` | Rebuilds the page lists in `wiki/index.md` |
-| `digest` | Short summary: recent log, open drafts, pending decisions |
+| `digest` | Short summary: recent log, open proposals, pending decisions |
 | `cleanup` | Monthly upkeep: archives old log entries and done tasks (after your OK) |
 | `setup-security` | Checks secret protection; `--install-pre-commit` turns on the commit check |
 | `sync-skills` | Copies approved skills into the folders Claude Code, Codex and Gemini load |
-| `link-second-brain` | Saves your Second Brain inbox once per computer |
-| `register-project` | Drafts this project's registration for the Second Brain |
-| `new-lesson` | Drafts a lesson for the Second Brain |
-| `new-entry` | Drafts a tool, reusable code or source entry for the Second Brain |
-| `send-upward` | Checks a finished draft and copies it to the Second Brain inbox |
 | `py` | Runs a Python script with whichever Python 3 is installed (Windows-safe) |
-| `_upward.sh` | Shared helper for the Second Brain scripts (not run directly) |
 | `hooks/session-memory` | Claude Code hook: loads memory, reminders, syncs skills, handoff reminders |
 | `hooks/pre-commit` | Git hook: blocks committing `.env`, key files and key-like text (install once) |
 | `hooks/protect-paths` | Optional Claude Code hook: blocks edits to `rules/`, `skills/`, `raw/` and `.env` |

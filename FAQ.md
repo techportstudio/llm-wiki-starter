@@ -4,9 +4,10 @@ Short answers. Details are in the [README](README.md).
 
 ## Basics
 
-**Kit or Second Brain?**
-The kit is a template that copies into each new project. The Second Brain is one private repo
-that collects reviewed lessons from all projects. Nothing comes back down from it.
+**Is a project linked to anything outside it?**
+No. The kit is a template that copies into each new project, and each project is
+self-contained. If you keep a separate knowledge base, it can read a project's wiki from
+outside (read-only); the project itself needs no setting for that and sends nothing.
 
 **How does this relate to Karpathy's LLM wiki?**
 Each project follows it: `raw/` sources, an AI-kept `wiki/`, an index, a log and `AGENTS.md`.
@@ -22,8 +23,8 @@ Clone the kit once with `git clone`. Then, from the kit folder, run
 Open the new folder in Claude Code, Codex or Gemini.
 
 **…set it up the first time on a computer?**
-Run `scripts/link-second-brain "C:/.../second-brain/inbox"` once. Projects created with `--git`
-get the secret check automatically. For any other project, Claude Code reminds you, and
+Clone the kit with `git clone`. Projects created with `--git` get the secret check
+automatically. For any other project, Claude Code reminds you, and
 `scripts/setup-security --install-pre-commit` turns it on.
 
 **…use the kit on a project I started without it?**
@@ -33,6 +34,7 @@ into its `src/` folder, put briefs and notes in `raw/`, and ask the AI to ingest
 **…upgrade a project made with an older kit?**
 Run `git pull` in the kit. Then run `scripts/upgrade-project ../my-project` to see a preview,
 and add `--apply` to do it. Your edited files are kept. The new version is saved as `.kit-new`.
+Files the kit no longer ships are removed only if you never edited them (backed up first).
 
 **…continue tomorrow, in another tool or on another computer?**
 Ask the AI to update the handoff, then commit and push. Next time, open or clone the project.
@@ -40,9 +42,9 @@ Ask the AI to update the handoff, then commit and push. Next time, open or clone
 **…check that everything is set up correctly?**
 Run `scripts/doctor`. It lists what is fine and what needs attention.
 
-**…send a lesson or tool to the Second Brain?**
-Run `scripts/new-lesson` or `scripts/new-entry --type tool|code|source`. Fill in the TODOs,
-tick the checklist, then run `scripts/send-upward <file>`.
+**…mark a lesson that could help other projects?**
+Write it in `wiki/lessons.md` with `shareable: yes`, in neutral words: no voice, code or private
+details. The project sends nothing; you decide if and where it is shared.
 
 **…add a skill?**
 Your own goes in `skills/own/<name>/SKILL.md`. A downloaded one goes in
@@ -90,7 +92,7 @@ No. A source is information about this project. A skill is a method you can reus
 
 **What does it do alone, and what does it ask first?**
 It updates tasks, log, handoff and summaries on its own. It asks before decisions, deleting,
-deploying, spending, changing `rules/` or `skills/`, sending upward, commit, push and merge.
+deploying, spending, changing `rules/` or `skills/`, sending anything out, commit, push and merge.
 
 **Commit, push, pull, merge, deploy?**
 Commit saves locally. Push sends to GitHub. Pull gets the latest. Merge adds a branch to `main`.
@@ -113,21 +115,6 @@ The automatic reminders run only in Claude Code. In other tools, run `scripts/do
 
 **Another AI tool or computer?**
 Push the project to its own private repo, clone it there and open it. `AGENTS.md` leads the way.
-
-## Second Brain
-
-**Is it linked automatically?**
-Yes, after you run `scripts/link-second-brain` once per computer.
-
-**What goes up?**
-Only drafts you review: the registration, lessons, tools, code descriptions and sources.
-Code itself and rules never go up.
-
-**Why isn't sending automatic?**
-A scan can't spot client names. You tick the privacy checklist.
-
-**How do I know a draft is waiting?**
-Claude Code reminds you. `scripts/doctor` lists them too.
 
 ## Safety
 

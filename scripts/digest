@@ -37,11 +37,6 @@ def main():
         text = p.read_text(encoding="utf-8")
         if re.search(r"(?m)^status:\s*proposed", text):
             props.append(f"- {p.name}")
-        elif re.search(r"(?m)^- \*\*Kind:\*\* (lesson|register)\s*$", text) and \
-                not re.search(r"(?m)^Sent upward: ", text):
-            todo = len(re.findall(r"\bTODO\b", text))
-            note = f"{todo} TODO(s) left" if todo else "ready for scripts/send-upward"
-            props.append(f"- {p.name} (upward, not sent: {note})")
     print("\n".join(props) or "- (none)")
     status = (WIKI / "status.md").read_text()
     print(f"\n## Pending owner decisions: {len(re.findall(r'\| PENDING \|', status))}")
