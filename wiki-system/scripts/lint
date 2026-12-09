@@ -10,6 +10,7 @@ Usage: wiki-system/scripts/lint                     full report (exit 1 if error
 import datetime as dt
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ TODAY = dt.date.today()
 DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 SKIP_DIRS = {"_templates", "archive"}
-PAGE_TYPES = ("entity", "concept", "comparison", "overview", "synthesis")
+PAGE_TYPES = ("entity", "concept", "comparison", "overview", "synthesis")   # overview: wiki/overview.md
 
 
 def cfg(key, default):
@@ -315,6 +316,23 @@ def full():
             errors.append(f"AGENTS.md has {n} lines (limit {MAX_RULES}). Propose a trim.")
     else:
         errors.append("AGENTS.md is missing.")
+    wk = ROOT / "wiki-system" / "WIKI.md"
+    if not wk.exists():
+        errors.append("wiki-system/WIKI.md is missing (the memory guide); run upgrade-project from the kit.")
+    elif len(wk.read_text().splitlines()) > MAX_RULES:
+        errors.append(f"wiki-system/WIKI.md is over {MAX_RULES} lines (a kit file; report it to the kit).")
+    bi = ROOT / "wiki-system" / "scripts" / "build-index"
+    if bi.exists() and (WIKI / "index.md").exists():
+        r = subprocess.run([sys.executable, str(bi), "--check"], capture_output=True, text=True)
+        if r.returncode != 0:
+            warns.append("wiki/index.md catalog is out of date (a page is missing or its summary "
+                         "changed): run wiki-system/scripts/build-index --apply")
+    ov = WIKI / "overview.md"
+    if not ov.exists():
+        warns.append("wiki/overview.md is missing (the project overview that AGENTS.md points to).")
+    elif len(ov.read_text().splitlines()) > 60:
+        warns.append("wiki/overview.md is over 60 lines: keep only the current state; overwrite old lines, "
+                     "move details to topic pages.")
 
     page_no_by = []
 

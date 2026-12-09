@@ -4,6 +4,7 @@ topic page with its link, one-line summary, date and source count, grouped by pa
 
 Usage: wiki-system/scripts/build-index            show the new section (no changes)
        wiki-system/scripts/build-index --apply    write it into wiki/index.md
+       wiki-system/scripts/build-index --check    exit 1 if wiki/index.md is out of date
 """
 import re
 import sys
@@ -75,6 +76,11 @@ def main():
         print("wiki/index.md has no AUTO PAGES markers; add them, then re-run.", file=sys.stderr)
         return 1
     new = re.sub(re.escape(BEGIN) + r".*?" + re.escape(END), lambda _: block_text, text, flags=re.S)
+    if "--check" in sys.argv:   # used by lint and doctor: exit 1 when the catalog is out of date
+        if new != text:
+            print("wiki/index.md catalog is out of date: run wiki-system/scripts/build-index --apply")
+            return 1
+        return 0
     if "--apply" in sys.argv:
         if new != text:
             idx.write_text(new)

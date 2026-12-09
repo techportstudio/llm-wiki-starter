@@ -181,6 +181,12 @@ def start(data):
     mt = maintenance()
     if mt:
         out += ["", "## Maintenance"] + mt
+    cat = re.search(r"<!-- BEGIN AUTO PAGES -->\n(.*?)<!-- END AUTO PAGES -->", read(WIKI / "index.md"), re.S)
+    entries = [l for l in (cat.group(1).splitlines() if cat else []) if l.startswith("- [")]
+    if entries:
+        out += ["", f"## Index catalog ({len(entries)} page(s), wiki/index.md)"] + entries[:25]
+        if len(entries) > 25:
+            out.append(f"- (... {len(entries) - 25} more in wiki/index.md)")
     logs = re.findall(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] (.+)$", read(WIKI / "log.md"))[-5:]
     if logs:
         out += ["", "## Recent log (wiki/log.md)"] + [f"- {d} {t}" for d, t in logs]

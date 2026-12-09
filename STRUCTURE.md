@@ -2,21 +2,21 @@
 
 | | Folders | Files | Size |
 |---|---|---|---|
-| A new project made with the kit | 29 | 65 | about 100 KB |
-| The template (this kit repository) | 29 | 71 | about 230 KB |
+| A new project made with the kit | 29 | 66 | about 105 KB |
+| The template (this kit repository) | 29 | 73 | about 245 KB |
 
 Files by type:
 
 | Type | New project | Template (kit repository) |
 |---|---|---|
-| Markdown pages (`.md`) | 40 | 44 |
+| Markdown pages (`.md`) | 41 | 46 |
 | Scripts (`wiki-system/scripts/`, including 4 hooks; the kit also has 3 in `scripts/`) | 14 | 17 |
 | Test script (`tests/`) | 0 | 1 |
 | Settings (`.json`) | 1 | 1 |
 | Settings (`.yaml`, `.yml`) | 1 | 2 |
 | Git and setup files (`.gitignore`, `.gitattributes`, `.env.example`) | 3 | 3 |
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
-| **Total** | **65** | **71** |
+| **Total** | **66** | **73** |
 
 All plain text: no images or large files. Counted for kit version 0.6.0; a project grows only
 with what you add.
@@ -61,9 +61,8 @@ Step numbers: **1** Setup · **2** Session start · **3** Work · **4** Record �
 
 ```text
 project-name/
-├── AGENTS.md                Entry file: points to the two guides, key memory rules  [1] [2] [R]
-├── PROJECT.md               Guide 2: stack, architecture, where code and files live  [1] [2]
-├── CLAUDE.md, GEMINI.md     Load AGENTS.md, wiki-system/WIKI.md, PROJECT.md for Claude, Gemini  [2]
+├── AGENTS.md                Entry file: points to WIKI.md and the overview, key rules  [1] [2] [R]
+├── CLAUDE.md, GEMINI.md     Load AGENTS.md, wiki-system/WIKI.md, wiki/overview.md for Claude, Gemini  [2]
 ├── README.md                The project's own short README                     [1]
 ├── config.yaml              Name, type, owner, kit version                     [1] [6]
 ├── .env.example             Key names only; real keys go in .env               [1] [R]
@@ -74,6 +73,7 @@ project-name/
 ├── src/                     Code and the files it uses (logo, images)          [3] [5]
 ├── output/                  Deliverables waiting for your review               [3]
 ├── wiki/                    The project's memory
+│   ├── overview.md          The project at a glance: stack, where things live  [1] [2]
 │   ├── handoff.md           Where things stand                                 [2] [5]
 │   ├── tasks.md             Work items                                         [2] [4] [6]
 │   ├── log.md               Dated history                                      [2] [5] [6]
@@ -104,7 +104,7 @@ project-name/
 ├── providers/               Empty slot: external services; needs your OK       [S] [R]
 ├── examples/                Slot for inactive configuration examples           [S]
 └── wiki-system/             The wiki system: kit files, never edited here      [R]
-    ├── WIKI.md              Guide 1: reading order, memory rules, workflows    [2] [R]
+    ├── WIKI.md              The memory guide: reading order, rules, workflows  [2] [R]
     ├── safety.md            S2, S3, S4, S9, no deleting memory                 [R]
     ├── style.md             How wiki pages are written
     ├── prompts/             Ready prompts: ingest, query, lint, handoff        [3] [5] [6]
@@ -122,8 +122,8 @@ project-name/
 | Step | What happens |
 |---|---|
 | 1. Setup | `new-project` fills `config.yaml` and the placeholders, copies `rules/` and `skills/` and syncs skills |
-| 2. Session start | The AI reads `AGENTS.md`, then `wiki-system/WIKI.md` and `PROJECT.md`, the handoff, open tasks, the index and the recent log; Claude Code hooks also show reminders |
-| 3. Work | Sources go into `raw/` and are summarized in `wiki/sources/` and `wiki/topics/`; code goes where `PROJECT.md` says (`src/` by default); deliverables in `output/` |
+| 2. Session start | The AI reads `AGENTS.md`, then `wiki-system/WIKI.md` and `wiki/overview.md`, the handoff, open tasks, the index and the recent log; Claude Code hooks also show reminders |
+| 3. Work | Sources go into `raw/` and are summarized in `wiki/sources/` and `wiki/topics/`; code goes where `wiki/overview.md` says (`src/` by default); deliverables in `output/` |
 | 4. Record | Tasks, lessons and reusable components are written down; decisions only after your OK |
 | 5. Session end | The handoff is rewritten and the log gets an entry; commit and push after your OK |
 | 6. Upkeep | Monthly cleanup to `wiki/archive/`, health checks with `doctor`, kit upgrades with `upgrade-project` |
@@ -134,10 +134,9 @@ project-name/
 
 | Path | What it is | Who writes it |
 |---|---|---|
-| `AGENTS.md` | The entry file. Every AI tool reads it first: it sends the AI to the two guides (`wiki-system/WIKI.md` for the memory, `PROJECT.md` for the project), repeats the key memory rules, and states the scope | You, protected |
-| `PROJECT.md` | The project's guide: what it is, stack and architecture, where code, images, build output and other files live, how to run, test, build and deploy. The AI proposes updates when the structure changes | You |
+| `AGENTS.md` | The entry file. Every AI tool reads it first: it sends the AI to `wiki-system/WIKI.md` (how the memory works) and `wiki/overview.md` (the project at a glance), repeats the key memory rules, and states the scope | You, protected |
 | `wiki-system/` | The wiki system: its rulebook, memory safety, prompts, templates, skill and scripts. Same in every project; only a kit upgrade changes it; AI tools are blocked from editing it | Kit |
-| `CLAUDE.md`, `GEMINI.md` | Import `AGENTS.md`, `wiki-system/WIKI.md` and `PROJECT.md` with `@` lines, so Claude Code and Gemini CLI load both automatically (Codex reads `AGENTS.md` itself, which sends it to `WIKI.md`) | You |
+| `CLAUDE.md`, `GEMINI.md` | Import `AGENTS.md`, `wiki-system/WIKI.md` and `wiki/overview.md` with `@` lines, so Claude Code and Gemini CLI load both automatically (Codex reads `AGENTS.md` itself, which sends it to `WIKI.md`) | You |
 | `README.md` | The project's own short README | You |
 | `config.yaml` | Project name, type, owner, kit version and settings | Script, you |
 | `.env.example` | Key **names** only. Copy it to `.env` for the real values; `.env` is never committed | You |
@@ -160,6 +159,7 @@ project-name/
 | `wiki/handoff.md` | Where things stand: done, pending, risks, files touched. Rewritten each session | AI |
 | `wiki/tasks.md` | Work items (`T-001`, ...), open and done | AI, `wiki-system/scripts/task` |
 | `wiki/log.md` | Dated history, newest at the bottom; each heading ends with the AI tool and model | AI |
+| `wiki/overview.md` | The project at a glance (the overview page of Karpathy's pattern): what it is, stack, architecture, where code, images and files live, how to run and deploy. A short map of the current state, under 60 lines: outdated lines are overwritten, never piled up (history is in git and the log) | AI |
 | `wiki/index.md` | Catalog of every wiki page: link, one-line summary, date, source count, grouped by type (entities, concepts, comparisons...). The AI starts here to find things | AI, `wiki-system/scripts/build-index` |
 | `wiki/status.md` | Decisions still waiting for you (scope, privacy, retention, ...) | You |
 | `wiki/decisions.md` | Decisions made in this project, with scope and status. Written only after your yes | AI after your OK |
@@ -235,6 +235,7 @@ them. Memory safety (S2, S3, S4, S9, no deleting memory) is in `wiki-system/safe
 | `scripts/upgrade-project` | Brings an existing project up to the current kit version |
 | `scripts/adopt-project` | Gives a project started without the kit the kit's files, without changing its own |
 | `.kit/plans/` | Design plans for kit changes |
+| `.kit/MAINTAINING.md` | Rules for an AI or person working on the kit itself (the files are templates) |
 | `.kit/README.project.md` | The template for each project's own `README.md` |
 | `tests/smoke.sh` | Smoke test: creates a project and runs every script |
 | `.github/workflows/test.yml` | Runs the smoke test on GitHub (Linux, macOS, Windows) for every change |

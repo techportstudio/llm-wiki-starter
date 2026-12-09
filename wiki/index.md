@@ -9,6 +9,7 @@ core pages, every source and topic page is listed with a one-line summary, group
 rebuild that part with `wiki-system/scripts/build-index --apply`.
 
 ## Core pages
+- [Overview](overview.md): the project at a glance; read it first
 - [Status](status.md): current state and pending owner decisions
 - [Log](log.md): dated record of ingests, queries, lint runs and decisions
 - [Sources](sources.md): registry of every source in `raw/`

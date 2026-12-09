@@ -179,6 +179,6 @@ cat <<MSG
 Next steps (owner):
   1. Review pending decisions in wiki/status.md.
   2. Run wiki-system/scripts/setup-security to check secret protection.
-  3. Add the project's own rules to rules/ and AGENTS.md (section 4).
+  3. Describe the project in wiki/overview.md (stack, where things live); add its rules to rules/.
   4. Drop sources into raw/ and ask your agent to ingest them (wiki-system/prompts/ingest.md).
 MSG

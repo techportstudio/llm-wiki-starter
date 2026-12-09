@@ -4,6 +4,24 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.6.1 (2026-12-10)
+- **`PROJECT.md` became `wiki/overview.md`**, the one overview page of Karpathy's pattern: the
+  project at a glance (what it is, stack, where code, images and files live, how to run and
+  deploy). One map instead of two, read right after `WIKI.md` and listed first in
+  `wiki/index.md`. Every AI reads it first, so it stays short: only the current state, under
+  60 lines (lint warns). When something changes the old line is overwritten, not appended to;
+  history stays in git and `wiki/log.md`. The page itself is never deleted. `AGENTS.md`, `CLAUDE.md` and
+  `GEMINI.md` point to it; `adopt-project` writes the code folders it found there.
+- `wiki/index.md` stays current: `build-index --check`; lint and doctor warn when the catalog
+  is out of date. Claude Code's session start now loads the catalog (up to 25 entries) with
+  the handoff, tasks and log. Doctor lists the entry file, memory guide, overview and index.
+- `.kit/MAINTAINING.md`: in the kit repository, `AGENTS.md` tells AI tools that the files are
+  templates and to follow this note instead (projects have no `.kit/` folder).
+- Review fixes: new-project's next steps, upgrade-project help, README, FAQ, project README and
+  STRUCTURE counts brought up to date; lint checks that `wiki-system/WIKI.md` and
+  `wiki/overview.md` exist. Projects made with 0.6.0 keep their `PROJECT.md` (the project's own
+  file; upgrades never touch it).
+
 ## 0.6.0 (2026-12-10)
 - **The wiki system and the project no longer share files.** Everything the wiki system needs
   (its rulebook, memory safety, wiki writing style, prompts, page templates, its

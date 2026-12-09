@@ -1,29 +1,30 @@
 # WIKI.md: the wiki system's rulebook (kit file)
 
-This file belongs to the LLM wiki system, not to the project. It is the same in every project
-made with the kit and only a kit upgrade changes it: never edit it, and never write anything
-about the project here. Keep it under 100 lines.
+A kit file: the same in every project, changed only by kit upgrades. Never edit it and never
+write anything about the project here. Keep it under 100 lines.
 
 Scope: these rules govern the project memory only: `wiki/`, `raw/`, the log, handoff, tasks and
 decisions entries. Architecture, code, design, style, workflow and release practice follow the
-project's own guide and rules (`PROJECT.md`, `rules/`, `skills/`, active decisions). This file never
+project's own rules (`rules/`, `skills/`, active decisions) and its overview. This file never
 overrides them. Its memory safety rules (below and `safety.md`) always apply; if a project rule
 conflicts with one, tell the owner before acting.
 
 ## Reading order (every session)
-1. `AGENTS.md`, this file, then `PROJECT.md` (how the project is built and where things live).
+1. `AGENTS.md`, this file, then `wiki/overview.md` (the project at a glance: stack, where things live).
 2. `wiki/handoff.md` (last session) and the open tasks in `wiki/tasks.md`.
 3. `wiki/index.md` (map of all memory pages) and the last 5 entries of `wiki/log.md`.
 4. Only the `wiki/` pages the current task needs. `wiki-system/scripts/search WORDS` finds them.
-Claude Code loads items 2-3 automatically at session start (`wiki-system/scripts/hooks/session-memory`).
+Claude Code loads the handoff, open tasks, recent log and the index catalog at session start.
 
 ## Layout of the memory
 - `raw/`: immutable source originals. Read them, never edit, move or delete them.
 - `wiki/`: LLM-maintained memory. `wiki/index.md` is its catalog (link, one-line summary,
   date, source count, grouped by type); `wiki/sources.md` is the source index.
+- `wiki/overview.md`: the one overview page, a short map of the current project (what it is,
+  stack, where things live, how to run it), under 60 lines. Overwrite outdated lines; no history.
 - Page types in `wiki/topics/` (front matter `type`): entity (a person, company, product,
-  tool), concept (an idea or system), comparison, overview, synthesis. Each page has a
-  one-line `summary` for the index.
+  tool), concept (an idea or system), comparison, synthesis. Each page has a one-line
+  `summary` for the index.
 - `wiki-system/`: this system (rules, `prompts/`, `templates/`, `skills/`, `scripts/`). Kit files.
 - Skills from `wiki-system/skills/` and the project's approved `skills/` are copied to
   `.claude/skills/` and `.agents/skills/` by `wiki-system/scripts/sync-skills`. Never edit the copies.
@@ -42,7 +43,7 @@ Claude Code loads items 2-3 automatically at session start (`wiki-system/scripts
 7. Size: wiki pages under 150 lines; split and link when longer. Writing style: `style.md`.
 8. Provenance: each entry you add gets `By: <tool> (<model>), YYYY-MM-DD` (tables: By cell;
    tasks: `--by`; pages: `created_by`/`updated_by`). A change adds `Changed: <tool> (<model>),
-   YYYY-MM-DD, <what>` and keeps earlier lines. Log headings end with `| <tool> (<model>)`,
+   YYYY-MM-DD, <what>` and keeps earlier lines (not in the overview: overwrite it). Log headings end with `| <tool> (<model>)`,
    commits with `AI-Tool: <tool> (<model>)`. Name only yourself; unknown stays unknown.
 9. Controls: call a hook or gate "active" only if `rules/controls.md` says it was installed
    and checked, with date and evidence.
@@ -94,6 +95,6 @@ the old one `superseded by D-000X`, never delete. Follow only `active` entries, 
 scope; the owner's latest instruction wins. Record only what the owner said in this session,
 quote their words, and leave a field "ask owner" rather than invent it.
 
-## Catalog and log format
-Record reusable components in `wiki/catalog.md` (path, dependencies, By). Log headings:
+## Catalog and log
+`wiki/catalog.md`: reusable components (path, dependencies, By). Log headings:
 `## [YYYY-MM-DD] <ingest|query|lint|decision|handoff|setup> | <short title> | <tool> (<model>)`
