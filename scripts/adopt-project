@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Bring an existing project (not made with this kit) to the kit, without touching its code.
+
+Usage (run from the kit folder):
+  scripts/adopt-project PROJECT_DIR [--name N] [--type T] [--owner O]            preview (default)
+  scripts/adopt-project PROJECT_DIR [--name N] [--type T] [--owner O] --apply    do it (after the owner agrees)
+
+What it guarantees:
+  - The project's own files are never changed, moved, renamed, overwritten or deleted.
+    Only new files are added. The one exception is .gitignore (git projects only): one marked
+    block of security lines is appended, shown in the preview first.
+  - All or nothing: if a reserved path is already taken, nothing is written. Reserved:
+      folders  wiki/ raw/ rules/ skills/   (the kit's guards would apply to them)
+      files    config.yaml AGENTS.md CLAUDE.md GEMINI.md .claude/settings.json
+      any other kit file (scripts/, prompts/, ...) that exists with different content
+    The command lists every conflict with the owner's options; it never resolves one itself.
+  - With git: refuses uncommitted changes; everything is one commit on a new branch
+    (kit-adopt). The current branch is not touched. Undo: delete the branch.
+  - Without git: the added files are listed in .kit-adopt-added.txt. Undo: remove the files on
+    that list (the command never deletes them). Commit checks only work with git: run
+    `git init` first if you can.
+  - Not added to an existing project: README.md (stays the project's), .gitattributes
+    (would change line endings everywhere), src/ and output/ (the code stays where it is).
+  - Already a kit project (config.yaml with kit_version)? Use scripts/upgrade-project.
+Afterwards: wiki/log.md records the adoption, wiki/status.md lists the open items (where the
+code lives, hooks, first wiki notes), and scripts/lint and scripts/doctor run. The project's
+own tests or build are run by the owner on the branch before merging.
+"""
+import datetime as dt
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+KIT = Path(__file__).resolve().parent.parent
+TODAY = dt.date.today().isoformat()
+SKIP_DIRS = {".git", ".kit", ".github", "tests", "node_modules", "__pycache__", "src", "output"}
+SKIP_FILES = {"README.md", "CHANGELOG.md", "FAQ.md", "STRUCTURE.md", "scripts/new-project",
+              "scripts/upgrade-project", "scripts/adopt-project", ".gitattributes", ".gitignore"}
+SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|dsa|ecdsa|ed25519).*|"
+                    r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
+RESERVED_DIRS = ("wiki", "raw", "rules", "skills")
+RESERVED_FILES = ("config.yaml", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json")
+OPTIONAL = {"engines/README.md", "providers/README.md", "examples/README.md", ".env.example"}
+BRANCH = "kit-adopt"
+ADDED_LIST = ".kit-adopt-added.txt"
+GI_MARK = "# llm-wiki-starter: security lines (added by adopt-project)"
+GI_BLOCK = (f"\n{GI_MARK}\n.env\n.env.*\n!.env.example\n*.pem\n*.key\ncredentials*.json\n"
+            "raw/private/\n.claude/state/\n.claude/settings.local.json\n.kit-backup/\n")
+KEY = re.compile(r"(AKIA[0-9A-Z]{16}|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|"
+                 r"github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|"
+                 r"-----BEGIN [A-Z ]*PRIVATE KEY-----)")
+SCAN_SKIP = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".cache"}
+NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+OPTIONS = {
+    "dir": "the kit's guards would apply to this folder (raw/ read-only; rules/ and skills/ closed "
+           "to AI edits; wiki pages undeletable). Rename the project's folder (a code change you "
+           "test yourself), or do not adopt.",
+    "config.yaml": "the kit and outside tools need the kit's config.yaml at the root. Rename the "
+                   "project's own config (a code change you test yourself), or do not adopt.",
+    "ai": "the project already has AI instructions. Either move its project rules into "
+          "rules/style.md or rules/owner-rules.md later and rename this file, or rename it now "
+          "and link to it from wiki/status.md after adopting.",
+    ".claude/settings.json": "the kit's protection hooks live here. Merge the two by hand after "
+                             "adopting: rename this file now, adopt, then copy your settings back in.",
+    "file": "the kit's workflows use this name. Rename the project's file (check what calls it), "
+            "or do not adopt.",
+}
+
+
+def die(msg):
+    sys.exit(f"adopt-project: {msg}")
+
+
+def run(cmd, cwd, check=False):
+    r = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if check and r.returncode != 0:
+        die(f"{' '.join(cmd)} failed: {(r.stderr or r.stdout).strip()}")
+    return r
+
+
+def kit_files():
+    files = {}
+    for dirpath, dirs, names in os.walk(KIT):
+        rel_dir = Path(dirpath).relative_to(KIT).as_posix()
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not (rel_dir == "raw" and d == "private")
+                   and not (rel_dir == ".claude" and d in ("skills", "state")) and not (rel_dir == "." and d == ".agents")]
+        for n in names:
+            rel = (Path(rel_dir) / n).as_posix() if rel_dir != "." else n
+            p = Path(dirpath) / n
+            if rel in SKIP_FILES or p.is_symlink() or (SECRET.search(rel) and rel != ".env.example"):
+                continue
+            if rel.endswith(".pyc") or rel == "settings.local.json":
+                continue
+            files[rel] = p
+    return files
+
+
+def fill(data, values, rel):
+    if rel.startswith("scripts/") or b"{{" not in data:
+        return data
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+    for k, v in values.items():
+        text = text.replace("{{" + k + "}}", v)
+    return text.encode("utf-8")
+
+
+def same_text(a, b):
+    return a == b or a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n")
+
+
+def find_keys(dest):
+    """Project files holding something that looks like a key (paths only, never the value)."""
+    hits = []
+    for dirpath, dirs, names in os.walk(dest):
+        dirs[:] = [d for d in dirs if d not in SCAN_SKIP]
+        for n in names:
+            p = Path(dirpath) / n
+            try:
+                if p.is_symlink() or p.stat().st_size > 1_000_000:
+                    continue
+                if KEY.search(p.read_text(encoding="utf-8")):
+                    hits.append(p.relative_to(dest).as_posix())
+            except (OSError, UnicodeDecodeError):
+                continue
+    return hits
+
+
+def parse(args):
+    opts = {"apply": False, "name": "", "type": "general-software", "owner": "System Owner"}
+    pos, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a == "--apply":
+            opts["apply"] = True
+        elif a in ("--name", "--type", "--owner"):
+            if i + 1 >= len(args) or not args[i + 1].strip():
+                die(f"{a} needs a value")
+            opts[a[2:]] = args[i + 1]
+            i += 1
+        elif a.startswith("--"):
+            die(f"unknown option: {a} (see --help)")
+        else:
+            pos.append(a)
+        i += 1
+    if len(pos) != 1:
+        die("give exactly one project folder (see --help)")
+    return pos[0], opts
+
+
+def main(args):
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    folder, o = parse(args)
+    if not (KIT / ".kit" / "README.project.md").exists():
+        die("run this from the llm-wiki-starter kit, not from a project")
+    dest = Path(folder).resolve()
+    if not dest.is_dir():
+        die(f"not a folder: {dest}")
+    if dest == KIT or KIT in dest.parents:
+        die("give a project folder outside the kit")
+    cfg = dest / "config.yaml"
+    if cfg.is_file() and re.search(r'kit_version:\s*"\d', cfg.read_text(encoding="utf-8", errors="replace")):
+        die("this project already uses the kit; use scripts/upgrade-project instead")
+    name = o["name"] or dest.name
+    if not NAME_OK.match(name):
+        die(f"project name must use letters, digits, '.', '_' or '-': {name} (give --name)")
+    for v in (o["type"], o["owner"]):
+        if "\n" in v or '"' in v:
+            die("values must be one line without double quotes")
+    values = {"PROJECT_NAME": name, "PROJECT_TYPE": o["type"], "OWNER_NAME": o["owner"], "CREATED_DATE": TODAY}
+
+    inside = run(["git", "rev-parse", "--is-inside-work-tree"], dest)
+    has_git = inside.returncode == 0 and inside.stdout.strip() == "true"
+    if has_git:
+        if run(["git", "status", "--porcelain"], dest).stdout.strip():
+            die("the project has uncommitted changes; commit or stash them first (nothing changed)")
+        if run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}"], dest).returncode == 0:
+            die(f"branch {BRANCH} already exists; delete or rename it first (nothing changed)")
+    elif (dest / ADDED_LIST).exists():
+        die(f"{ADDED_LIST} exists: this folder was adopted before (nothing changed)")
+
+    conflicts, add, skip = [], [], []
+    for d in RESERVED_DIRS:
+        if (dest / d).exists():
+            conflicts.append((d + "/", OPTIONS["dir"]))
+    for f in RESERVED_FILES:
+        if (dest / f).exists():
+            key = "ai" if f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md") else f
+            conflicts.append((f, OPTIONS[key]))
+    taken = {c[0] for c in conflicts}
+    for rel, src in sorted(kit_files().items()):
+        if rel in taken or rel.split("/")[0] + "/" in taken:
+            continue
+        data = fill(src.read_bytes(), values, rel)
+        if rel == "config.yaml":   # marks the project as adopted (upgrades leave its own files alone)
+            data = re.sub(rb'(?m)^(\s*created: "[^"]*"\n)', lambda m: m.group(1) + f'  adopted: "{TODAY}"\n'.encode(), data, count=1)
+        target = dest / rel
+        if not target.exists():
+            add.append((rel, data))
+        elif rel in OPTIONAL or (target.is_file() and same_text(target.read_bytes(), data)):
+            skip.append(rel)
+        else:
+            conflicts.append((rel, OPTIONS["file"]))
+    if not (dest / "raw" / "private").exists() and "raw/" not in taken:
+        add.append(("raw/private/.gitkeep", b""))
+
+    gi = dest / ".gitignore"
+    gi_text = gi.read_text(encoding="utf-8", errors="replace") if gi.exists() else ""
+    gi_change = has_git and GI_MARK not in gi_text
+    hooks_path = run(["git", "config", "core.hooksPath"], dest).stdout.strip() if has_git else ""
+    hook_file = dest / ".git" / "hooks" / "pre-commit"
+    own_hook = has_git and (bool(hooks_path) or hook_file.exists())
+    keys = find_keys(dest)
+    code = sorted(p.name + ("/" if p.is_dir() else "") for p in dest.iterdir()
+                  if not p.name.startswith(".") and p.name != "README.md")
+
+    print(f"Adopt {dest.name} into kit as '{name}' (type {o['type']}, owner {o['owner']})"
+          f"{'' if o['apply'] else '  (preview; add --apply to do it)'}")
+    print(f"  git: {'yes, work goes to new branch ' + BRANCH if has_git else 'no (commit checks need git; consider git init first)'}")
+    if conflicts:
+        print(f"\nStopped: {len(conflicts)} reserved path(s) already exist. Nothing was written.")
+        for rel, why in conflicts:
+            print(f"  - {rel}: {why}")
+        print("Resolve them (your decision), then run this again.")
+        return 1
+    for rel, _ in add:
+        print(f"  {'add':<10} {rel}")
+    for rel in skip:
+        print(f"  {'skip':<10} {rel} (already there)")
+    if gi_change:
+        print(f"  {'append':<10} .gitignore: security lines only ({'new file' if not gi.exists() else 'marked block'})")
+    print("  unchanged: every existing project file")
+    if code:
+        print("  code stays where it is: " + ", ".join(code))
+    if own_hook:
+        print("  note: the project has its own git hook" + (f" (core.hooksPath={hooks_path})" if hooks_path else "")
+              + "; the kit's pre-commit check is not installed. Decide how to chain them.")
+    if keys:
+        print("  note: these files look like they hold a key; the kit's commit check will block them when"
+              " they are next changed: " + ", ".join(keys))
+    print("  note: AI tools can no longer edit .env files (kit rule).")
+    if not o["apply"]:
+        print("Nothing changed. Re-run with --apply after the owner agrees.")
+        return 0
+
+    if has_git:
+        run(["git", "checkout", "-q", "-b", BRANCH], dest, check=True)
+    written = []
+    for rel, data in add:
+        target = dest / rel
+        if target.exists():   # appeared since the check: never overwrite
+            die(f"{rel} appeared while adopting; stopped. Added so far: {', '.join(written) or 'nothing'}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        if rel.startswith("scripts/"):
+            target.chmod(target.stat().st_mode | 0o111)
+        written.append(rel)
+    if gi_change:
+        with gi.open("a", encoding="utf-8") as fh:
+            fh.write(("" if not gi_text or gi_text.endswith("\n") else "\n") + GI_BLOCK)
+    py = [sys.executable]
+    run(py + [str(dest / "scripts" / "sync-skills"), "--quiet"], dest)
+    with (dest / "wiki" / "log.md").open("a", encoding="utf-8") as fh:
+        fh.write(f"\n## [{TODAY}] setup | Project adopted into starter kit | scripts/adopt-project\n"
+                 f"- Added {len(written)} kit file(s); no project file changed"
+                 f"{' (.gitignore: security lines appended)' if gi_change else ''}.\n"
+                 + (f"- Work is on branch {BRANCH}; the owner runs the project's own tests or build, then merges.\n"
+                    if has_git else f"- No git: added files are listed in {ADDED_LIST}.\n"))
+    st = dest / "wiki" / "status.md"
+    items = [f"- Code lives in {', '.join(code) if code else 'the project root'}, not `src/` (adopted "
+             f"{TODAY}). Confirm, then record it as a decision."]
+    if own_hook:
+        items.append("- The project has its own git hook; decide how to chain the kit's pre-commit check.")
+    if not has_git:
+        items.append("- No git: commit checks are off. Consider `git init` and `scripts/setup-security --install-hook`.")
+    items.append("- First wiki notes: summarize the project's README and docs into `wiki/topics/`, linking the originals.")
+    text = st.read_text(encoding="utf-8").replace("- (none yet)", "\n".join(items), 1)
+    st.write_text(text, encoding="utf-8")
+    if not has_git:
+        (dest / ADDED_LIST).write_text(
+            "# Files added by the kit's adopt-project on " + TODAY + ". To undo, remove these files"
+            " (the kit never deletes them).\n" + "\n".join(written + [ADDED_LIST]) + "\n", encoding="utf-8")
+
+    lint = run(py + [str(dest / "scripts" / "lint")], dest)
+    doctor = run(py + [str(dest / "scripts" / "doctor")], dest)
+    lint_ok = lint.returncode == 0
+    committed = False
+    if has_git:
+        run(["git", "add", "--", *written, "wiki/log.md", "wiki/status.md", ".claude", ".agents"]
+            + ([".gitignore"] if gi_change else []), dest)
+        c = run(["git", "commit", "-q", "-m", f"Adopt starter kit {cfg_version()} (scripts/adopt-project)\n\n"
+                 "Kit files added; no project file changed."], dest)
+        committed = c.returncode == 0
+        if not committed:
+            print("  note: the commit did not go through (your own hook?). Files are staged on "
+                  f"{BRANCH}: {(c.stderr or c.stdout).strip()[:300]}")
+    print(f"lint: {'passed' if lint_ok else 'FAILED'}; doctor: {'ok' if doctor.returncode == 0 else 'see its report'}"
+          " (run scripts/doctor in the project)")
+    if not lint_ok:
+        print(lint.stdout.strip()[-800:])
+        print("Not finished: fix the lint errors before treating this as a kit project.")
+        return 1
+    print(f"Done: {name} uses kit {cfg_version()}" + (f" on branch {BRANCH}" if has_git else "") + ".")
+    print("Next: run the project's own tests or build" + (f", then merge {BRANCH} yourself." if has_git else "."))
+    return 0
+
+
+def cfg_version():
+    m = re.search(r'kit_version:\s*"([^"]+)"', (KIT / "config.yaml").read_text(encoding="utf-8"))
+    return m.group(1) if m else "?"
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

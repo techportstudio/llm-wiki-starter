@@ -20,7 +20,7 @@ ls wiki/proposals/ | grep -qv '^README.md$' && fail "unexpected draft in wiki/pr
 [ -f .claude/skills/ingest-source/SKILL.md ] || fail "Claude skill not synced"
 cmp -s .git/hooks/pre-commit scripts/hooks/pre-commit || fail "pre-commit check not installed by --git"
 [ -f .agents/skills/ingest-source/SKILL.md ] || fail "Codex/Gemini skill not synced"
-[ ! -e scripts/new-project ] && [ ! -e scripts/upgrade-project ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] && [ ! -e STRUCTURE.md ] || fail "kit-only files copied"
+[ ! -e scripts/new-project ] && [ ! -e scripts/upgrade-project ] && [ ! -e scripts/adopt-project ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] && [ ! -e STRUCTURE.md ] || fail "kit-only files copied"
 
 step "lint, index, digest, search, doctor"
 out="$($PY scripts/lint)"; grep -q ' 0 error(s), 0 warning(s)' <<<"$out" || fail "lint on a new project: $out"
@@ -157,5 +157,47 @@ if git -C "$KIT" cat-file -e "$OLD^{commit}" 2>/dev/null; then
 else
   echo "(kit history not available; skipping the v0.3.0 upgrade test)"
 fi
+
+step "adopt-project: an existing project gets the kit, its own files untouched"
+cd "$KIT"
+A="$TMP/existing"; mkdir -p "$A/lib" "$A/scripts"
+ag() { git -C "$A" -c user.name=t -c user.email=t "$@"; }
+echo '{"name":"existing"}' > "$A/package.json"; echo 'x=1' > "$A/lib/a.js"; echo 'echo build' > "$A/scripts/build"
+printf 'node_modules/\nbuild/\n' > "$A/.gitignore"; echo '# Existing app' > "$A/README.md"
+ag init -q && ag add -A && ag commit -qm init
+before="$( cd "$A" && for f in package.json lib/a.js scripts/build README.md; do git hash-object "$f"; done )"
+out="$($PY scripts/adopt-project "$A" --owner Tester)"; grep -q 'preview' <<<"$out" || fail "adopt preview: $out"
+[ ! -e "$A/config.yaml" ] && [ -z "$(ag status --porcelain)" ] || fail "adopt preview wrote files"
+out="$($PY scripts/adopt-project "$A" --owner Tester --apply)" || fail "adopt apply: $out"
+after="$( cd "$A" && for f in package.json lib/a.js scripts/build README.md; do git hash-object "$f"; done )"
+[ "$before" = "$after" ] || fail "adopt changed a project file"
+[ "$(ag branch --show-current)" = "kit-adopt" ] || fail "adopt not on its own branch"
+[ -z "$(ag status --porcelain)" ] || fail "adopt left uncommitted files: $(ag status --porcelain)"
+[ ! -e "$A/.gitattributes" ] && [ ! -e "$A/src" ] || fail "adopt added .gitattributes or src/"
+grep -q '^build/$' "$A/.gitignore" && grep -q 'adopt-project' "$A/.gitignore" && ! grep -q '^dist/$' "$A/.gitignore" || fail "adopt .gitignore block"
+grep -q 'adopted: "' "$A/config.yaml" && grep -q 'kit_version' "$A/config.yaml" || fail "adopt config.yaml"
+grep -q '| Project adopted into starter kit | scripts/adopt-project' "$A/wiki/log.md" || fail "adopt not logged"
+out="$($PY "$A/scripts/lint")"; grep -q ' 0 error(s)' <<<"$out" || fail "lint on adopted project: $out"
+out="$($PY scripts/adopt-project "$A" 2>&1)" && fail "adopting twice allowed" || true
+grep -q 'upgrade-project' <<<"$out" || fail "second adopt message: $out"
+out="$($PY scripts/upgrade-project "$A")"; grep -q 'Already up to date' <<<"$out" || fail "upgrade of adopted project: $out"
+grep -q 'README.md' <<<"$out" && fail "upgrade touches an adopted project's README" || true
+
+step "adopt-project stops on reserved paths and writes nothing"
+for taken in config.yaml CLAUDE.md raw/notes.txt rules/x.md .claude/settings.json scripts/lint; do
+  B="$TMP/taken"; rm -rf "$B"; mkdir -p "$B/$(dirname "$taken")"; echo own > "$B/$taken"
+  out="$($PY scripts/adopt-project "$B" --apply)" && fail "adopt did not stop on $taken" || true
+  grep -q 'Nothing was written' <<<"$out" || fail "adopt stop message for $taken: $out"
+  [ "$(find "$B" -type f | wc -l | tr -d ' ')" = "1" ] || fail "adopt wrote files despite $taken"
+done
+C="$TMP/dirty"; mkdir -p "$C"; git -C "$C" init -q; echo x > "$C/a.txt"
+$PY scripts/adopt-project "$C" --apply >/dev/null 2>&1 && fail "adopt allowed uncommitted changes" || true
+
+step "adopt-project without git: added files listed for undo"
+D="$TMP/nogit"; mkdir -p "$D"; echo 'print(1)' > "$D/main.py"
+$PY scripts/adopt-project "$D" --apply >/dev/null || fail "adopt without git"
+[ "$(cat "$D/main.py")" = "print(1)" ] && [ ! -e "$D/.gitignore" ] || fail "adopt without git touched project files"
+grep -qx 'config.yaml' "$D/.kit-adopt-added.txt" && grep -qx 'wiki/log.md' "$D/.kit-adopt-added.txt" || fail "added-files list incomplete"
+grep -qx 'main.py' "$D/.kit-adopt-added.txt" && fail "added-files list names a project file" || true
 
 echo; echo "ALL SMOKE TESTS PASSED"

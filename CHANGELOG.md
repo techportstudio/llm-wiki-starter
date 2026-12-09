@@ -4,6 +4,21 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.5.2 (2026-12-09)
+- **New `scripts/adopt-project` (kit only).** Brings a project started without the kit to the
+  kit: preview first, `--apply` after you agree. Only new files are added; the project's own
+  files are never changed, moved, overwritten or deleted, and its code stays where it is.
+  All or nothing: a taken reserved path (`wiki/`, `raw/`, `rules/`, `skills/`, `config.yaml`,
+  `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/settings.json`, a kit script name) stops it
+  before anything is written. With git: refuses uncommitted changes, works on a new branch
+  `kit-adopt`, one commit. Without git: lists the added files in `.kit-adopt-added.txt`.
+  `README.md` and `.gitattributes` are never added; `.gitignore` gets security lines only.
+  It reports git hooks of the project's own and files that look like they hold a key.
+- `config.yaml` of an adopted project has `adopted: "YYYY-MM-DD"`. `upgrade-project` then
+  never adds, replaces or removes its `README.md`, `.gitignore` or `.gitattributes`.
+- Plan: `.kit/plans/2026-12-09-adopt-existing-project.md`. Smoke tests cover adoption with and
+  without git, every reserved conflict, uncommitted changes, and upgrading an adopted project.
+
 ## 0.5.1 (2026-12-09)
 - **Nothing in the memory is deleted.** New `scripts/hooks/wiki-guard`, run by the pre-commit
   check. It blocks a commit that deletes a wiki page, a decision (`D-`), lesson (`L-`), task
