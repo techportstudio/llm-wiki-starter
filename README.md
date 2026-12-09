@@ -52,7 +52,7 @@ Three zones never mix:
 ```text
 project-name/
 ├── AGENTS.md              The project's entry file; points to wiki-system/WIKI.md   [1]
-├── CLAUDE.md, GEMINI.md   One-line pointers to AGENTS.md
+├── CLAUDE.md, GEMINI.md   Import AGENTS.md and wiki-system/WIKI.md (loaded automatically)
 ├── config.yaml            Settings: name, type, owner, kit version
 ├── raw/                   Source originals (PDFs, notes); never edited        [2]
 │   └── private/           Private sources; git-ignored

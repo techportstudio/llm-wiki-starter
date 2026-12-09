@@ -17,6 +17,9 @@ README (`scripts/upgrade-project`).
   style, workflow and git practice follow the project's own rules, never overridden; memory
   safety always applies, conflicts are reported to the owner) and has a section for the
   project's notes and code location.
+- `CLAUDE.md` and `GEMINI.md` import `@AGENTS.md` and `@wiki-system/WIKI.md`, so Claude Code
+  and Gemini CLI load both files automatically (both tools support `@` imports). Codex reads
+  `AGENTS.md` by itself and follows its first section to `WIKI.md`.
 - `rules/safety.md` is split: memory safety (S2, S3, S4, S9, no deleting memory) in
   `wiki-system/safety.md`; the project's starter defaults (S1, S5 to S8: secrets in code,
   packages, running code, incidents, asking before commit, push, deploy or spending) in the

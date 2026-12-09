@@ -62,7 +62,7 @@ Step numbers: **1** Setup · **2** Session start · **3** Work · **4** Record �
 ```text
 project-name/
 ├── AGENTS.md                The project's entry file: points to wiki-system/WIKI.md, project rules  [1] [2] [R]
-├── CLAUDE.md, GEMINI.md     Pointers to AGENTS.md for Claude and Gemini        [2]
+├── CLAUDE.md, GEMINI.md     Load AGENTS.md and wiki-system/WIKI.md for Claude and Gemini  [2]
 ├── README.md                The project's own short README                     [1]
 ├── config.yaml              Name, type, owner, kit version                     [1] [6]
 ├── .env.example             Key names only; real keys go in .env               [1] [R]
@@ -135,7 +135,7 @@ project-name/
 |---|---|---|
 | `AGENTS.md` | The project's entry file. Every AI tool reads it first: it sends the AI to `wiki-system/WIKI.md`, repeats the key memory rules, and holds the project's own notes (code location, short facts) | You, protected |
 | `wiki-system/` | The wiki system: its rulebook, memory safety, prompts, templates, skill and scripts. Same in every project; only a kit upgrade changes it; AI tools are blocked from editing it | Kit |
-| `CLAUDE.md`, `GEMINI.md` | One-line pointers that send Claude and Gemini to `AGENTS.md` (Codex reads `AGENTS.md` directly) | Kit |
+| `CLAUDE.md`, `GEMINI.md` | Import `AGENTS.md` and `wiki-system/WIKI.md` with `@` lines, so Claude Code and Gemini CLI load both automatically (Codex reads `AGENTS.md` itself, which sends it to `WIKI.md`) | You |
 | `README.md` | The project's own short README | You |
 | `config.yaml` | Project name, type, owner, kit version and settings | Script, you |
 | `.env.example` | Key **names** only. Copy it to `.env` for the real values; `.env` is never committed | You |
