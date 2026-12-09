@@ -8,7 +8,6 @@ the wiki system's rules in `wiki-system/WIKI.md`. The project at a glance is
 - Agents: start with `AGENTS.md` (Claude Code and Gemini CLI read their pointer files).
 - Owner: check `wiki/status.md` for pending decisions and `rules/controls.md` for
   which protections are enforced versus written policy.
-- Questions: see the kit FAQ, https://github.com/techportstudio/llm-wiki-starter/blob/main/FAQ.md
 - Every folder and file explained: https://github.com/techportstudio/llm-wiki-starter/blob/main/STRUCTURE.md
 - Kit updates: from the kit folder, `scripts/upgrade-project <this folder>` (preview first,
   edited files are never overwritten). Claude Code tells you when a newer kit is available.

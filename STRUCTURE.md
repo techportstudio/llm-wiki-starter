@@ -3,27 +3,26 @@
 | | Folders | Files | Size |
 |---|---|---|---|
 | A new project made with the kit | 27 | 64 | about 110 KB |
-| The template (this kit repository) | 27 | 71 | about 250 KB |
+| The template (this kit repository) | 27 | 70 | about 230 KB |
 
 Files by type:
 
 | Type | New project | Template (kit repository) |
 |---|---|---|
-| Markdown pages (`.md`) | 39 | 44 |
+| Markdown pages (`.md`) | 39 | 43 |
 | Scripts (`wiki-system/scripts/`, including 4 hooks; the kit also has 3 in `scripts/`) | 14 | 17 |
 | Test script (`tests/`) | 0 | 1 |
 | Settings (`.json`) | 1 | 1 |
 | Settings (`.yaml`, `.yml`) | 1 | 2 |
 | Git and setup files (`.gitignore`, `.gitattributes`, `.env.example`) | 3 | 3 |
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
-| **Total** | **64** | **71** |
+| **Total** | **64** | **70** |
 
 All plain text: no images or large files. Counted for kit version 0.6.3; a project grows only
 with what you add.
 
 Every folder and file in a project created with `scripts/new-project`, and what each one is
-for. For how they work together, see the workflow in the [README](README.md); for common
-questions, the [FAQ](FAQ.md).
+for. How the memory works is in `wiki-system/WIKI.md`.
 
 **Who writes it:** **AI** means the agent keeps it up to date while you work; each entry records which AI tool and model wrote it (`By:`), and nothing is deleted. **You** means it is
 yours to edit. **Protected** means it changes only through a proposal you approve. **Script**
@@ -236,4 +235,4 @@ them. Memory safety (S2, S3, S4, S9, no deleting memory) is in `wiki-system/safe
 | `.kit/README.project.md` | The template for each project's own `README.md` |
 | `tests/smoke.sh` | Smoke test: creates a project and runs every script |
 | `.github/workflows/test.yml` | Runs the smoke test on GitHub (Linux, macOS, Windows) for every change |
-| `README.md`, `FAQ.md`, `STRUCTURE.md`, `CHANGELOG.md` | The kit's own documentation |
+| `README.md`, `STRUCTURE.md`, `CHANGELOG.md` | The kit's own documentation |

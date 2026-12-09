@@ -1,8 +1,7 @@
 # Changelog
 
 What changed in each version of the kit. This file is for the kit itself and is not copied
-into projects. To bring a project up to date, see "Upgrading an existing project" in the
-README (`scripts/upgrade-project`).
+into projects. To bring a project up to date, run `scripts/upgrade-project` (`--help` explains it).
 
 ## 0.6.3 (2026-12-10)
 - Removed the empty `engines/` and `examples/` folders from new projects: nothing used them.
@@ -16,6 +15,9 @@ README (`scripts/upgrade-project`).
 - Path protection (Claude Code) blocked deleting any path containing `wiki/` or `raw/`,
   also the project's own folders (`src/assets/raw/old.png`, `build/wiki/page.html`). It now
   blocks only the project's root `wiki/` and `raw/` (relative, `./` or absolute paths).
+- `FAQ.md` removed, and the README cut to a short page: what the kit does, how it builds on
+  Karpathy's LLM wiki, why it matters, how to start. Details live in `STRUCTURE.md`,
+  `wiki-system/WIKI.md` and each script's `--help`. Neither file is copied into projects.
 - `WIKI.md`: one tool at a time on the memory; commit before switching tools, pull before
   starting, so log, handoff and tasks never conflict.
 
