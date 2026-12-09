@@ -4,6 +4,17 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.6.2 (2026-12-10)
+- **Memory rules and project rules never cover the same thing.** `wiki-system/` governs only
+  the memory (`wiki/`, `raw/`, log, handoff, decisions) and never the project; the project's
+  rules govern everything else and never the memory. A project rule about the memory is not
+  valid: the AI follows `wiki-system/` and tells the owner. Stated in `AGENTS.md`, `WIKI.md`
+  and at the top of `rules/owner-rules.md`, `rules/security.md` and `rules/style.md`.
+- Memory lines removed from the project's starter rules (they were repeats of the kit's own):
+  approval for deleting, moving or archiving in `wiki/`/`raw/` and the decision draft step
+  (`owner-rules.md`), and "never commit `raw/private/`" (`security.md`, now in
+  `wiki-system/safety.md`). Projects made earlier keep their files as they are.
+
 ## 0.6.1 (2026-12-10)
 - **`PROJECT.md` became `wiki/overview.md`**, the one overview page of Karpathy's pattern: the
   project at a glance (what it is, stack, where code, images and files live, how to run and

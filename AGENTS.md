@@ -26,9 +26,11 @@ files live, how to run and build it. If you cannot open it: code is in `src/` un
 otherwise, and never move or restructure project files without the owner's yes.
 
 ## Scope
-The wiki system governs only the memory (`wiki/`, `raw/`). Everything else (architecture,
-code, design, style, workflow, git and release practice) follows the project's own overview and
-rules: `wiki/overview.md`, `rules/` (owner-rules, security, style), `skills/`, active decisions in
-`wiki/decisions.md`. The wiki system never overrides them; its memory rules always apply. If a
-project rule conflicts with a memory rule, tell the owner before acting. `rules/` and
+Two separate sets of rules that never cover the same thing:
+- The wiki system (`wiki-system/`) governs only the memory: `wiki/`, `raw/`, log, handoff,
+  decisions. It never governs the project.
+- The project's rules govern everything else (architecture, code, design, style, workflow, git
+  and release): `wiki/overview.md`, `rules/` (owner-rules, security, style), `skills/`, active
+  decisions in `wiki/decisions.md`. They never govern the memory. A project rule about the
+  memory is not valid: follow `wiki-system/` and tell the owner. `rules/` and
 `skills/` change only through a proposal in `wiki/proposals/` and the owner's yes.
