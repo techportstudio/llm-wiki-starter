@@ -13,6 +13,11 @@ README (`scripts/upgrade-project`).
   (backup first). `paths`, `steps` and `source_id_prefix` are marked informational: no
   script reads them.
 - `setup-security` no longer points to `examples/README.md` for the path-protection hook.
+- Path protection (Claude Code) blocked deleting any path containing `wiki/` or `raw/`,
+  also the project's own folders (`src/assets/raw/old.png`, `build/wiki/page.html`). It now
+  blocks only the project's root `wiki/` and `raw/` (relative, `./` or absolute paths).
+- `WIKI.md`: one tool at a time on the memory; commit before switching tools, pull before
+  starting, so log, handoff and tasks never conflict.
 
 ## 0.6.2 (2026-12-10)
 - **Memory rules and project rules never cover the same thing.** `wiki-system/` governs only
