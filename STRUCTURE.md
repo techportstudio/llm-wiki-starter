@@ -158,6 +158,9 @@ my-project/
 
 ### The wiki system: `wiki-system/` (kit files)
 
+Paths in this table are inside `wiki-system/`: `scripts/lint` means `wiki-system/scripts/lint`,
+not the kit's top-level `scripts/`.
+
 | File | What it is for |
 |---|---|
 | `WIKI.md` | The memory's rulebook: reading order, memory rules, ingest, query, lint, decisions |
