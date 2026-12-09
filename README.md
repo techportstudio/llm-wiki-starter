@@ -147,7 +147,7 @@ In every project: `wiki-system/scripts/<name>`, for example `wiki-system/scripts
 | `adopt-project` | Kit only: gives a project started without the kit the kit's memory and rules; its own files are never changed | Only with `--apply` |
 | `setup-security` | Tests ignore rules, scans for key patterns, reports controls | Only with `--install-pre-commit` |
 | `lint` | Wiki health report, including the format of decisions, lessons, tasks, log, catalog, sources and proposals | Only `--archive-log --apply` |
-| `build-index` | Rebuilds page lists in `wiki/index.md` | Only with `--apply` |
+| `build-index` | Rebuilds the catalog in `wiki/index.md`: each page with a one-line summary, date and source count, grouped by type | Only with `--apply` |
 | `cleanup` | Monthly: archives old log entries and done tasks, stale flags, secrets check, index | Only with `--apply` |
 | `digest` | Recent log, open proposals, pending decisions | No |
 | `sync-skills` | Makes approved skills load in Claude Code, Codex and Gemini | `.claude/skills/`, `.agents/skills/` |

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Rebuild the auto page lists in wiki/index.md (between the AUTO PAGES markers).
+"""Rebuild the catalog in wiki/index.md (between the AUTO PAGES markers): every source and
+topic page with its link, one-line summary, date and source count, grouped by page type.
 
 Usage: wiki-system/scripts/build-index            show the new section (no changes)
        wiki-system/scripts/build-index --apply    write it into wiki/index.md
@@ -13,30 +14,67 @@ WIKI = ROOT / "wiki"
 BEGIN, END = "<!-- BEGIN AUTO PAGES -->", "<!-- END AUTO PAGES -->"
 
 
-def title(p):
+def front(p):
     t = p.read_text(errors="replace")
-    m = re.search(r"(?m)^title:\s*(.+)$", t) or re.search(r"(?m)^# (.+)$", t)
-    return m.group(1).strip() if m and m.group(1).strip() else p.stem
+    m = re.match(r"---\n(.*?)\n---\n", t, re.S)
+    out = {}
+    for line in (m.group(1).splitlines() if m else []):
+        if ":" in line:
+            k, v = line.split(":", 1)
+            out[k.strip()] = v.split(" #", 1)[0].strip()
+    if not out.get("title"):
+        h = re.search(r"(?m)^# (.+)$", t)
+        out["title"] = h.group(1).strip() if h else p.stem
+    return out
 
 
-def section(folder, heading):
-    files = sorted((WIKI / folder).glob("*.md"))
-    lines = [f"## {heading}"]
-    lines += [f"- [{title(f)}]({folder}/{f.name})" for f in files] or ["(none yet)"]
-    return "\n".join(lines)
+def entry(p, folder):
+    """Link, one-line summary, and metadata (date, source count), as in the LLM wiki pattern."""
+    fm = front(p)
+    line = f"- [{fm['title']}]({folder}/{p.name})"
+    summary = fm.get("summary", "")
+    if summary and not summary.startswith("<"):
+        line += f": {summary}"
+    meta = []
+    if fm.get("updated"):
+        meta.append(fm["updated"])
+    srcs = re.findall(r"SRC-\d+", fm.get("sources", ""))
+    if srcs:
+        meta.append(f"{len(srcs)} source(s)")
+    return line + (f" ({', '.join(meta)})" if meta else "")
+
+
+TYPES = [("overview", "Overview"), ("entity", "Entities"), ("concept", "Concepts"),
+         ("comparison", "Comparisons"), ("synthesis", "Syntheses")]
+
+
+def block():
+    out = ["## Sources"]
+    out += [entry(f, "sources") for f in sorted((WIKI / "sources").glob("*.md"))] or ["(none yet)"]
+    topics = sorted((WIKI / "topics").glob("*.md"))
+    groups = {}
+    for f in topics:
+        kind = (front(f).get("type") or "").split()[0:1]
+        groups.setdefault(kind[0] if kind and kind[0] in dict(TYPES) else "other", []).append(f)
+    if not topics:
+        out += ["", "## Topics", "(none yet)"]
+    for kind, heading in TYPES + [("other", "Other topics")]:
+        if groups.get(kind):
+            out += ["", f"## {heading}"] + [entry(f, "topics") for f in groups[kind]]
+    return "\n".join(out)
 
 
 def main():
     if "-h" in sys.argv or "--help" in sys.argv:
         print(__doc__)
         return 0
-    block = f"{BEGIN}\n{section('sources', 'Source pages')}\n\n{section('topics', 'Topic pages')}\n{END}"
+    block_text = f"{BEGIN}\n{block()}\n{END}"
     idx = WIKI / "index.md"
     text = idx.read_text()
     if BEGIN not in text or END not in text:
         print("wiki/index.md has no AUTO PAGES markers; add them, then re-run.", file=sys.stderr)
         return 1
-    new = re.sub(re.escape(BEGIN) + r".*?" + re.escape(END), lambda _: block, text, flags=re.S)
+    new = re.sub(re.escape(BEGIN) + r".*?" + re.escape(END), lambda _: block_text, text, flags=re.S)
     if "--apply" in sys.argv:
         if new != text:
             idx.write_text(new)
@@ -44,7 +82,7 @@ def main():
         else:
             print("wiki/index.md already up to date")
     else:
-        print(block)
+        print(block_text)
         print("\n(dry run; use --apply to write)")
     return 0
 

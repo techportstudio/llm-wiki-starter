@@ -160,7 +160,7 @@ project-name/
 | `wiki/handoff.md` | Where things stand: done, pending, risks, files touched. Rewritten each session | AI |
 | `wiki/tasks.md` | Work items (`T-001`, ...), open and done | AI, `wiki-system/scripts/task` |
 | `wiki/log.md` | Dated history, newest at the bottom; each heading ends with the AI tool and model | AI |
-| `wiki/index.md` | Map of every wiki page. The AI starts here to find things | AI, `wiki-system/scripts/build-index` |
+| `wiki/index.md` | Catalog of every wiki page: link, one-line summary, date, source count, grouped by type (entities, concepts, comparisons...). The AI starts here to find things | AI, `wiki-system/scripts/build-index` |
 | `wiki/status.md` | Decisions still waiting for you (scope, privacy, retention, ...) | You |
 | `wiki/decisions.md` | Decisions made in this project, with scope and status. Written only after your yes | AI after your OK |
 | `wiki/lessons.md` | Lessons learned in this project. Neutral ones are marked `shareable: yes`; the owner decides if and where to share them | AI |

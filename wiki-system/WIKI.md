@@ -19,7 +19,11 @@ Claude Code loads items 2-3 automatically at session start (`wiki-system/scripts
 
 ## Layout of the memory
 - `raw/`: immutable source originals. Read them, never edit, move or delete them.
-- `wiki/`: LLM-maintained memory. `wiki/sources.md` is the source index.
+- `wiki/`: LLM-maintained memory. `wiki/index.md` is its catalog (link, one-line summary,
+  date, source count, grouped by type); `wiki/sources.md` is the source index.
+- Page types in `wiki/topics/` (front matter `type`): entity (a person, company, product,
+  tool), concept (an idea or system), comparison, overview, synthesis. Each page has a
+  one-line `summary` for the index.
 - `wiki-system/`: this system (rules, `prompts/`, `templates/`, `skills/`, `scripts/`). Kit files.
 - Skills from `wiki-system/skills/` and the project's approved `skills/` are copied to
   `.claude/skills/` and `.agents/skills/` by `wiki-system/scripts/sync-skills`. Never edit the copies.
@@ -43,29 +47,36 @@ Claude Code loads items 2-3 automatically at session start (`wiki-system/scripts
 9. Controls: call a hook or gate "active" only if `rules/controls.md` says it was installed
    and checked, with date and evidence.
 
-## Ingest (one new source)
-1. Give it the next ID (`SRC-0001`...) and register it in `wiki/sources.md`: title,
+## Ingest (one new source at a time)
+1. Read it and discuss the key takeaways with the owner before writing anything.
+2. Give it the next ID (`SRC-0001`...) and register it in `wiki/sources.md`: title,
    origin/URL, author, published date, captured date, path in `raw/`.
-2. Create `wiki/sources/<ID>-<slug>.md` from `wiki-system/templates/source.md`; summarize.
-3. List claims, entities, concepts, decisions and uncertainties in the source page.
-   (A decision found in a source is not the owner's: never copy it to `wiki/decisions.md`.)
-4. Compare with existing pages and sources.
-5. Update or create pages in `wiki/topics/` with source links and dates.
-6. Record conflicts, superseded claims and open questions (do not merge silently).
-7. Refresh `wiki/index.md`; append a dated entry to `wiki/log.md`.
-8. Show the owner a short change summary. Never modify the `raw/` original.
+3. Create `wiki/sources/<ID>-<slug>.md` from `wiki-system/templates/source.md`: summary,
+   claims, entities, concepts, uncertainties. (A decision found in a source is not the
+   owner's: never copy it to `wiki/decisions.md`.)
+4. Update every related entity and concept page in `wiki/topics/` (create missing ones from
+   `wiki-system/templates/topic.md`), with source links and dates. One source often touches
+   10-15 pages. Add cross-links between the pages.
+5. Record conflicts, superseded claims and open questions (do not merge silently).
+6. Run `wiki-system/scripts/build-index --apply`; append a dated entry to `wiki/log.md`.
+7. Show the owner what changed. Never modify the `raw/` original.
 
 ## Query
-1. Start at `wiki/index.md`, open relevant pages.
+1. Start at `wiki/index.md`, then open the relevant pages.
 2. Follow source links when a claim is consequential, disputed or time-sensitive.
 3. Separate source-backed facts, interpretations and open questions. Cite pages and sources.
-4. File a durable conclusion back into the wiki only if it is reusable, with evidence and date.
+4. A good answer (a comparison, an analysis, a connection found) should not stay in the chat:
+   ask the owner, then save it as a comparison or synthesis page, linked from related pages,
+   and log it as a query. If it would help other projects too, also add a lesson with
+   `shareable: yes` in `wiki/lessons.md` pointing to it.
 
 ## Lint (periodically and after large ingests)
-Run `wiki-system/scripts/lint`. Report broken links, orphans, missing source refs, duplicates,
-unsupported or undated claims, contradictions and possibly stale claims. Propose repairs;
-never silently rewrite disputed facts, delete pages or archive sources. Record findings in
-`wiki/log.md`. Monthly: `wiki-system/scripts/cleanup`, then `--apply` after owner OK.
+Run `wiki-system/scripts/lint` (broken links, orphans, missing source refs, duplicates,
+unsupported or undated claims, missing summaries). Then read for what a script cannot see:
+contradictions, claims superseded by newer sources, concepts mentioned without their own
+page, missing cross-links, and gaps a web search could fill. Suggest new questions to ask and
+sources to add. Propose repairs; never silently rewrite disputed facts, delete pages or
+archive sources. Log it. Monthly: `wiki-system/scripts/cleanup`, `--apply` after owner OK.
 Age alone does not make a page wrong; use source dates and newer evidence.
 
 ## Session end, model switch, tasks

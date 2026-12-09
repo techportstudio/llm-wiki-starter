@@ -33,6 +33,9 @@ cp wiki/lessons.md "$TMP/lessons.bak"
 printf '\n## L-0009 | Bad lesson\n- Date: 2026-12-09 | Tag: maybe\n- Lesson: x\n- shareable: perhaps\n' >> wiki/lessons.md
 out="$($PY wiki-system/scripts/lint)"; grep -q 'L-0009: missing Evidence' <<<"$out" && grep -q "shareable 'perhaps'" <<<"$out" || fail "lint entry checks: $out"
 mv "$TMP/lessons.bak" wiki/lessons.md
+mkdir -p wiki/topics && printf -- '---\ntitle: Stripe\ntype: entity\nsummary: Payment provider chosen for checkout\nupdated: 2026-12-10\nsources: [SRC-0001]\n---\n# Stripe\n' > wiki/topics/stripe.md
+out="$($PY wiki-system/scripts/build-index)"; grep -q '## Entities' <<<"$out" && grep -q 'Stripe](topics/stripe.md): Payment provider chosen for checkout (2026-12-10, 1 source(s))' <<<"$out" || fail "index catalog: $out"
+rm wiki/topics/stripe.md
 $PY wiki-system/scripts/build-index >/dev/null
 $PY wiki-system/scripts/digest >/dev/null
 $PY wiki-system/scripts/search handoff >/dev/null || true

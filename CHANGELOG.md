@@ -23,6 +23,15 @@ README (`scripts/upgrade-project`).
   so Claude Code and Gemini CLI load all three automatically (both support `@` imports). Codex
   reads `AGENTS.md` by itself and follows it to the guides; key rules are repeated there.
   `adopt-project` writes the code folders it found into `PROJECT.md`.
+- **The wiki works as in Karpathy's LLM wiki pattern.** `wiki/index.md` is a catalog: every
+  source and topic page with its link, one-line summary, date and source count, grouped by
+  type (`build-index`). Topic pages have a `type` (entity, concept, comparison, overview,
+  synthesis) and a `summary`; lint warns when one is missing. Ingest: discuss the key
+  takeaways with the owner first, then update every related entity and concept page (often
+  10-15) with cross-links. Query: a good answer is saved, after the owner agrees, as a
+  comparison or synthesis page (plus a `shareable: yes` lesson if other projects could use it).
+  Lint also looks for concepts without a page, missing cross-links and gaps, and suggests new
+  questions and sources.
 - `rules/safety.md` is split: memory safety (S2, S3, S4, S9, no deleting memory) in
   `wiki-system/safety.md`; the project's starter defaults (S1, S5 to S8: secrets in code,
   packages, running code, incidents, asking before commit, push, deploy or spending) in the

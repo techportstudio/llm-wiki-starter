@@ -19,6 +19,7 @@ TODAY = dt.date.today()
 DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 SKIP_DIRS = {"_templates", "archive"}
+PAGE_TYPES = ("entity", "concept", "comparison", "overview", "synthesis")
 
 
 def cfg(key, default):
@@ -312,6 +313,8 @@ def full():
         errors.append("AGENTS.md is missing.")
 
     page_no_by = []
+
+    no_summary = []
     all_pages = list(pages())
     inbound = {p.resolve(): 0 for p in all_pages}
     titles = {}
@@ -329,6 +332,10 @@ def full():
                 warns.append(f"{r}: no 'updated' date in front matter.")
         if p.parent.name in ("topics", "sources") and not fm.get("created_by"):
             page_no_by.append(r)
+        if p.parent.name in ("topics", "sources") and (not fm.get("summary") or fm["summary"].startswith("<")):
+            no_summary.append(r)
+        if p.parent.name == "topics" and fm.get("type") and fm["type"].split()[0] not in PAGE_TYPES:
+            warns.append(f"{r}: type '{fm['type']}' (use one of: {', '.join(PAGE_TYPES)})")
         for target in LINK_RE.findall(body(t)):
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
@@ -375,6 +382,9 @@ def full():
                 warns.append(f"{rel(f)}: not registered in wiki/sources.md (needs ingest).")
 
     no_by(warns, "topic and source pages (front matter created_by)", page_no_by)
+    if no_summary:
+        warns.append(f"{len(no_summary)} page(s) without a one-line 'summary' for the index: "
+                     + ", ".join(no_summary[:5]) + (" ..." if len(no_summary) > 5 else ""))
     entry_checks(warns)
 
     print(f"Wiki lint {TODAY}: {len(errors)} error(s), {len(warns)} warning(s)")

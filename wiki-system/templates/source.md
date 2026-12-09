@@ -1,6 +1,7 @@
 ---
 id: SRC-XXXX
 title:
+summary: <one line for the index>
 origin:
 author:
 published:
