@@ -31,7 +31,7 @@ routine, so the AI behaves like a teammate who keeps notes:
 | Keys or private files leak | Git-ignored secrets, a pre-commit scan (installed automatically with `new-project --git`, with a reminder if it's missing), a private raw folder | `.gitignore`, `scripts/setup-security`, `raw/private/` |
 | The AI deletes, deploys, spends, commits or pushes without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
 | Unknown or unreviewed skills run in your tools | Only your own and reviewed skills are loaded, in Claude Code, Codex and Gemini | `skills/`, `scripts/sync-skills` |
-| Lessons stay stuck in one project | Reviewed drafts (lessons, tools, reusable code, sources) sent to your Second Brain, ready for the next project | `wiki/proposals/`, `scripts/send-upward` |
+| Lessons stay stuck in one project | Lessons that could help elsewhere are marked `shareable: yes` in plain Markdown. The project never sends anything; a tool of your choice can read them from outside, read-only | `wiki/lessons.md` |
 | Every project starts differently | One command creates the same setup every time | `scripts/new-project` |
 
 ### Folder architecture
@@ -44,7 +44,7 @@ lists every folder and file, with who writes each one.
 project-name/
 ├── AGENTS.md              Main rulebook; every AI reads it first            [1]
 ├── CLAUDE.md, GEMINI.md   One-line pointers to AGENTS.md
-├── config.yaml            Settings: name, type, Second Brain inbox path      [5]
+├── config.yaml            Settings: name, type, owner, kit version
 ├── raw/                   Source originals (PDFs, notes); never edited        [2]
 │   └── private/           Private sources; git-ignored
 ├── src/                   The project's code                                  [2]
@@ -54,22 +54,20 @@ project-name/
 │   ├── tasks.md           Work items                                          [1] [3]
 │   ├── log.md             Dated history, newest at the bottom                 [1] [4]
 │   ├── index.md           Map of all wiki pages                               [1]
-│   ├── status.md          Decisions waiting for the owner                     [5]
+│   ├── status.md          Decisions waiting for the owner
 │   ├── decisions.md       Decisions made in this project                      [3]
-│   ├── lessons.md         Lessons learned in this project                     [3] [6]
+│   ├── lessons.md         Lessons learned in this project                     [3]
 │   ├── catalog.md         Reusable components and scripts                     [3]
 │   ├── sources.md         Source index (SRC-0001, ...)                        [2]
 │   ├── sources/           One summary per source                              [2]
 │   ├── topics/            Synthesized topic pages                             [2]
 │   ├── archive/           Old log entries and done tasks, with summaries
-│   └── proposals/         Drafts for the Second Brain                         [5] [6] [7]
+│   └── proposals/         Proposed changes to rules/ and skills/
 ├── rules/, skills/        Protected: changed only through a proposal
 ├── .claude/skills/        Copies of approved skills for Claude Code (scripts/sync-skills)
 ├── .agents/skills/        Copies of approved skills for Codex and Gemini CLI
 ├── prompts/               Templates for ingest, query, lint, handoff
-└── scripts/               doctor, search, task, send-upward, ...              [1] [5] [6] [7]
-
-second-brain/inbox/        Outside the project: the only place anything is sent  [7]
+└── scripts/               doctor, search, task, cleanup, ...                  [1]
 ```
 
 ### Workflow
@@ -83,28 +81,18 @@ flowchart TD
     S4 --> C["AI asks, owner approves<br/>commit and push"]
     C -. next day .-> S1
   end
-  subgraph U["Up to the Second Brain"]
-    S5["5. Project registration<br/>draft in wiki/proposals/"] --> R["Owner reviews:<br/>fills TODOs, ticks privacy checklist"]
-    S6["6. Lesson draft<br/>scripts/new-lesson"] --> R
-    R --> S7["7. scripts/send-upward<br/>checks, then copies"]
-  end
-  S7 --> I[("second-brain/inbox/")]
-  S3 -. reusable lesson .-> S6
 ```
 
 | Step | Who | What happens | Files |
 |---|---|---|---|
-| 1. Session starts | Automatic | The AI reads `AGENTS.md`. Claude Code loads the last handoff, open tasks, pending decisions and recent log, and flags unsent drafts. | `AGENTS.md`, `wiki/handoff.md`, `wiki/tasks.md`, `wiki/log.md`, `wiki/index.md` |
+| 1. Session starts | Automatic | The AI reads `AGENTS.md`. Claude Code loads the last handoff, open tasks, pending decisions and recent log. | `AGENTS.md`, `wiki/handoff.md`, `wiki/tasks.md`, `wiki/log.md`, `wiki/index.md` |
 | 2. Work | AI | Code goes to `src/`. A new source goes to `raw/`, gets an ID, a summary in `wiki/sources/`, and updates to `wiki/topics/`. Originals in `raw/` never change. | `src/`, `raw/`, `wiki/sources.md`, `wiki/sources/`, `wiki/topics/` |
 | 3. Record | AI | Tasks, decisions, lessons and reusable components are written down. If the handoff goes stale, Claude Code reminds the AI to update it (at most every 30 minutes). | `wiki/tasks.md`, `wiki/decisions.md`, `wiki/lessons.md`, `wiki/catalog.md` |
 | 4. Finish | AI, then owner | The handoff is rewritten and a log entry is added. The AI shows what changed and commits or pushes only after the owner says yes. If a session ends without a handoff, the next one completes it first. | `wiki/handoff.md`, `wiki/log.md` |
-| 5. Project registration | Automatic (once) | `new-project` sets the Second Brain inbox path, marks it in `status.md`, and writes the registration draft. | `config.yaml`, `wiki/status.md`, `wiki/proposals/` |
-| 6. Lesson draft | AI and owner | A lesson, tool, reusable component or source useful to other projects becomes a draft (`new-lesson`, `new-entry`). The owner fills the TODOs; only the owner ticks the privacy checklist. | `wiki/proposals/` |
-| 7. Send | Owner | `send-upward` refuses drafts with TODOs, unticked boxes or key-like text. A clean draft is copied to the Second Brain inbox and marked "Sent upward". | `wiki/proposals/` → `second-brain/inbox/` |
 
-Steps 1 to 4 stay inside the project. Steps 5 to 7 are the only route out, and nothing
-leaves without the owner's review. Code, raw sources and day-to-day memory never leave
-the project, and nothing is synced back down from the Second Brain.
+All four steps stay inside the project. The project is self-contained: it has no built-in
+link to any outside knowledge base, sends nothing out, and nothing is synced into it. A
+separate tool can still read its wiki from outside (read-only) if you choose to connect one.
 
 To continue on another computer or in another AI tool (Codex, Gemini), push the project to
 its own private repository, clone it there, and open it: `AGENTS.md` points every tool to
@@ -136,14 +124,9 @@ never copied, and the project does not get `scripts/new-project` itself.
 ## Scripts
 | Script | What it does | Writes files? |
 |---|---|---|
-| `new-project` | Copies the kit, fills placeholders, links the Second Brain and drafts the registration | Only the new folder |
+| `new-project` | Copies the kit, fills placeholders, syncs skills | Only the new folder |
 | `upgrade-project` | Kit only: brings an existing project up to this kit version; edited files are never overwritten | Only with `--apply` |
 | `setup-security` | Tests ignore rules, scans for key patterns, reports controls | Only with `--install-pre-commit` |
-| `link-second-brain` | Saves your Second Brain inbox once, for every new project | `~/.llm-wiki/settings` (outside repos) |
-| `register-project` | Starts a proposal to add this project to the Second Brain registry | `wiki/proposals/` |
-| `new-lesson` | Starts an upward lesson proposal for the Second Brain | `wiki/proposals/` |
-| `new-entry` | Starts an upward entry for a tool, reusable code or a source | `wiki/proposals/` |
-| `send-upward` | Checks a finished proposal and copies it to the Second Brain inbox | Only the inbox folder |
 | `lint` | Wiki health report | Only `--archive-log --apply` |
 | `build-index` | Rebuilds page lists in `wiki/index.md` | Only with `--apply` |
 | `cleanup` | Monthly: archives old log entries and done tasks, stale flags, secrets check, index | Only with `--apply` |
@@ -151,15 +134,14 @@ never copied, and the project does not get `scripts/new-project` itself.
 | `sync-skills` | Makes approved skills load in Claude Code, Codex and Gemini | `.claude/skills/`, `.agents/skills/` |
 | `py` | Runs a Python script with whichever Python 3 is installed (Windows-safe) | No |
 | `task` | Add, finish, list and archive work items in `wiki/tasks.md` | `wiki/tasks.md` |
-| `search` | Ranked search of the wiki; `--central` adds the Second Brain (read-only) | No |
-| `doctor` | One health check: setup, hooks, skills, Second Brain link, cleanup, lint, secrets | No |
+| `search` | Ranked search of the wiki | No |
+| `doctor` | One health check: setup, hooks, skills, cleanup, lint, secrets | No |
 | `hooks/session-memory` | Claude Code hooks: load memory and reminders at start, sync skills, keep the handoff current | `.claude/state/`, skill copies |
 
 ## Session memory (automatic in Claude Code)
 Every project ships `.claude/settings.json` with three hooks:
 - **Start:** before you type anything, the agent gets the last handoff, open tasks, pending
-  decisions and recent log, plus reminders: unsent Second Brain drafts, a monthly cleanup
-  that is due, archive summaries still pending. Approved skills are re-synced at the same time.
+  decisions and recent log, plus reminders: a newer kit, a monthly cleanup that is due, archive summaries still pending. Approved skills are re-synced at the same time.
 - **While working:** when files changed since `wiki/handoff.md` was last updated, the agent
   is asked once to update it (at most every 30 minutes; `session.handoff_reminder_minutes`
   in `config.yaml`, 0 turns it off).
@@ -174,36 +156,6 @@ The handoff is plain Markdown, so Codex, Gemini or a local model can continue fr
 `AGENTS.md` tells every tool to read it first. Hooks write only to `.claude/state/`
 (git-ignored) and, through `sync-skills`, to the skill copies; the agent writes the wiki.
 
-## Linking projects to your Second Brain (automatic)
-Link once, on each computer:
-```bash
-scripts/link-second-brain "C:/Users/you/Desktop/second-brain/inbox"
-```
-The folder is saved in `~/.llm-wiki/settings`, outside every repo, so the public kit
-never holds your paths. From then on, every `scripts/new-project`:
-1. sets `central_inbox.path` in the new project's `config.yaml`,
-2. writes the registration draft in `wiki/proposals/` (name, type and date filled in),
-3. notes both in `wiki/log.md` and `wiki/status.md`.
-
-Each Claude Code session then starts with a reminder of anything not sent yet: the
-registration, lessons, or a project that is not linked or registered. `scripts/doctor`
-shows the same. Use `--inbox DIR` for a different Second Brain, or `--no-link` to skip.
-Running `link-second-brain` inside an older project links that project too.
-
-**Sending stays your decision.** Nothing is copied to the Second Brain automatically:
-safety rule S9 allows upward sharing only through reviewed proposal files, and a scan
-can catch keys but not client names. You (or your agent, when you ask) fill in the TODOs,
-you tick the privacy checklist, then one command sends it:
-```bash
-scripts/new-lesson --title "Chunk size 512 beat 1024 for code search" --target lessons
-scripts/new-entry --type tool   --title "UI UX Pro Max for web projects"     # -> wiki/tools.md
-scripts/new-entry --type code   --title "Contact form with spam protection"  # -> wiki/components.md
-scripts/new-entry --type source --title "Next.js caching guide"              # -> wiki/references.md
-scripts/send-upward wiki/proposals/<file>.md
-```
-`send-upward` refuses files that still have TODOs, unticked boxes or key-like text.
-The Second Brain owner then reviews the file in its inbox. Nothing ever syncs down.
-
 ## Upgrading an existing project
 Projects don't change when the kit does. To bring one up to date, pull the kit, then from
 the kit folder:
@@ -216,9 +168,10 @@ For each kit file it compares the project's copy with the kit version the projec
 from (found in the kit's Git history):
 - missing → added; never edited by you → replaced with the new version;
 - edited by you → kept, and the new version is saved next to it as `<file>.kit-new` to merge;
+- removed from the kit and never edited by you → removed (backed up first); edited → kept and listed;
 - your code (`src/`), sources (`raw/`), outputs and wiki content you wrote are never touched.
 
-Replaced files are backed up to `.kit-backup/<date>/`, `config.yaml` gets the new
+Replaced and removed files are backed up to `.kit-backup/<date>/`, retired `config.yaml` sections are removed, `config.yaml` gets the new
 `kit_version`, skills are re-synced and `wiki/log.md` records the upgrade. Once a project
 has been created or upgraded with 0.4.5 or later, each Claude Code session tells you when a
 newer kit is available, and reminds you about `.kit-new` files still to merge
@@ -245,9 +198,10 @@ Unreviewed downloaded skills are never copied, and folders in those locations th
 did not create are left alone.
 
 ## Tests
-`tests/smoke.sh` creates a linked project in a temporary folder and runs every script: hooks,
-path protection, send-upward, cleanup, skill sync, and an upgrade from v0.3.0 that must keep
-the owner's edits. GitHub runs it on Linux, macOS and Windows for every pull request and every
+`tests/smoke.sh` creates a project in a temporary folder and runs every script: hooks,
+path protection, cleanup, skill sync, an upgrade from v0.4.6 that must remove the old inbox
+link without losing the owner's files, and an upgrade from v0.3.0 that must keep the owner's
+edits. GitHub runs it on Linux, macOS and Windows for every pull request and every
 push to `main` (`.github/workflows/test.yml`); a red mark means don't merge yet. Run it
 yourself with `bash tests/smoke.sh`. Neither folder is copied into projects.
 
@@ -256,7 +210,6 @@ See `rules/controls.md`. Most protections are written policy: rules in `AGENTS.m
 `rules/` that the AI follows, such as asking before deleting, committing, pushing or recording
 a decision. They are not technical blocks, though your AI tool's permission settings can
 enforce them. Enforced by scripts out of the box:
-- `send-upward` refuses drafts with TODOs, unticked privacy boxes or key-like text.
 - `sync-skills` never loads an unreviewed downloaded skill.
 - `.gitignore` keeps `.env`, keys and `raw/private/` out of Git (`setup-security` tests it).
 

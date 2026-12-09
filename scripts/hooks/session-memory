@@ -80,55 +80,6 @@ def first_lines(text, n):
     return "\n".join(lines[:n]) + (f"\n(... {more} more lines)" if more > 0 else "")
 
 
-def user_inbox():
-    """Inbox saved for all projects by scripts/link-second-brain (env var first)."""
-    v = os.environ.get("LLM_WIKI_CENTRAL_INBOX", "").strip()
-    if v:
-        return v
-    f = Path(os.environ.get("LLM_WIKI_SETTINGS") or Path.home() / ".llm-wiki" / "settings")
-    try:
-        found = re.findall(r"(?m)^central_inbox=(.*)$", f.read_text(encoding="utf-8"))
-    except OSError:
-        return ""
-    return found[-1].strip() if found else ""
-
-
-def project_inbox(cfg):
-    """central_inbox.path from config.yaml, else the saved personal setting."""
-    m = re.search(r'(?ms)^central_inbox:.*?^\s*path:\s*"([^"]*)"', cfg)
-    return (m.group(1).strip() if m else "") or user_inbox()
-
-
-UPWARD = r"(?m)^- \*\*Kind:\*\* (lesson|register)\s*$"
-
-
-def second_brain():
-    """Reminder lines about the Second Brain link and unsent upward proposals."""
-    inbox = project_inbox(read(ROOT / "config.yaml"))
-    props = sorted((WIKI / "proposals").glob("*.md"))
-    upward = [(p, read(p)) for p in props if re.search(UPWARD, read(p))]
-    unsent = [(p, t) for p, t in upward if not re.search(r"(?m)^Sent upward: ", t)]
-    registered = any(re.search(r"(?m)^- \*\*Kind:\*\* register\s*$", t) for _, t in upward)
-    out = []
-    if not inbox:
-        out.append("- Not linked. Tell the owner once: run `scripts/link-second-brain DIR` with the "
-                   "Second Brain's inbox folder; it links this and every new project.")
-    elif not registered:
-        out.append("- Not registered yet. Remind the owner and offer to run `scripts/register-project`.")
-    for p, t in unsent:
-        todo = len(re.findall(r"\bTODO\b", t))
-        boxes = len(re.findall(r"(?m)^- \[ \]", t))
-        state = ", ".join(x for x in (f"{todo} TODO(s)" if todo else "",
-                                      f"{boxes} unticked check(s)" if boxes else "") if x)
-        out.append(f"- Not sent: wiki/proposals/{p.name} ({state or 'ready to send'})")
-    if unsent:
-        out.append("Remind the owner in one line at the start of your first reply. You may offer to "
-                   "fill the TODOs from the wiki (neutral facts only, no client names or secrets). "
-                   "Only the owner ticks the privacy checklist; run `scripts/send-upward FILE` only "
-                   "after the owner confirms in this session.")
-    return out
-
-
 def sync_skills():
     """Copy approved skills into .claude/skills and .agents/skills; return what changed."""
     script = ROOT / "scripts" / "sync-skills"
@@ -230,9 +181,6 @@ def start(data):
     mt = maintenance()
     if mt:
         out += ["", "## Maintenance"] + mt
-    sb = second_brain()
-    if sb:
-        out += ["", "## Second Brain"] + sb
     logs = re.findall(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] (.+)$", read(WIKI / "log.md"))[-5:]
     if logs:
         out += ["", "## Recent log (wiki/log.md)"] + [f"- {d} {t}" for d, t in logs]

@@ -1,48 +1,15 @@
 #!/usr/bin/env python3
-"""Search the project wiki (and, if asked, the Second Brain wiki). Read-only.
+"""Search the project wiki. Read-only.
 
-Usage: scripts/search WORDS... [--central] [--only-central] [-n N]
-  --central        also search the Second Brain wiki (the folder next to central_inbox.path)
-  --only-central   search only the Second Brain wiki
+Usage: scripts/search WORDS... [-n N]
   -n N             show at most N pages (default 8)
 Pages matching more of the words rank first; matches in titles and headings count more.
 """
-import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-
-
-def user_inbox():
-    """Inbox saved for all projects by scripts/link-second-brain (env var first)."""
-    v = os.environ.get("LLM_WIKI_CENTRAL_INBOX", "").strip()
-    if v:
-        return v
-    f = Path(os.environ.get("LLM_WIKI_SETTINGS") or Path.home() / ".llm-wiki" / "settings")
-    try:
-        found = re.findall(r"(?m)^central_inbox=(.*)$", f.read_text(encoding="utf-8"))
-    except OSError:
-        return ""
-    return found[-1].strip() if found else ""
-
-
-def project_inbox(cfg):
-    """central_inbox.path from config.yaml, else the saved personal setting."""
-    m = re.search(r'(?ms)^central_inbox:.*?^\s*path:\s*"([^"]*)"', cfg)
-    return (m.group(1).strip() if m else "") or user_inbox()
-
-
-def central_wiki():
-    text = (ROOT / "config.yaml").read_text(encoding="utf-8", errors="replace")
-    inbox = project_inbox(text)
-    if not inbox:
-        sys.exit("search: not linked to a Second Brain (run scripts/link-second-brain DIR)")
-    wiki = Path(inbox).parent / "wiki"
-    if not wiki.is_dir():
-        sys.exit(f"search: Second Brain wiki not found at {wiki}")
-    return wiki
 
 
 def files(base, label):
@@ -76,23 +43,17 @@ def main(args):
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    limit, central, only, words = 8, False, False, []
+    limit, words = 8, []
     it = iter(args)
     for a in it:
         if a == "-n":
             limit = int(next(it, "8"))
-        elif a == "--central":
-            central = True
-        elif a == "--only-central":
-            central = only = True
         else:
             words.append(a)
     terms = sorted({w.casefold() for w in " ".join(words).split() if len(w) >= 2})
     if not terms:
         sys.exit("search: give at least one word of two or more letters")
-    sources = [] if only else list(files(ROOT / "wiki", "project"))
-    if central:
-        sources += list(files(central_wiki(), "second-brain"))
+    sources = list(files(ROOT / "wiki", "project"))
     results = []
     for label, base, p in sources:
         n, s, hits = score(p, p.read_text(encoding="utf-8", errors="replace"), terms)

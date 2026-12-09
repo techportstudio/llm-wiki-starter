@@ -4,6 +4,25 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.5.0 (2026-12-09)
+- **Self-contained projects.** The kit no longer links projects to an outside knowledge base.
+  Removed: `scripts/link-second-brain`, `register-project`, `new-lesson`, `new-entry`,
+  `send-upward` and `_upward.sh`; the `central_inbox` section of `config.yaml`; the automatic
+  link and registration draft in `new-project` (`--inbox` and `--no-link` are gone); the
+  Second Brain checks and reminders in `doctor`, `digest` and the session hook; and
+  `search --central`. A separate knowledge base can still read a project's wiki from
+  outside, read-only; the project needs no setting for that.
+- Lessons that could help other projects are marked `shareable: yes` in `wiki/lessons.md`.
+  `wiki/proposals/` now holds only proposed changes to `rules/` and `skills/`.
+- Rules: AGENTS.md rule 10 is now "Self-contained"; safety rule S9 reworded to match;
+  `rules/controls.md`, `owner-rules.md` and `style.md` updated.
+- **Upgrades remove what the kit dropped.** `scripts/upgrade-project` now removes files the
+  kit no longer ships if you never edited them (edited ones are kept and listed) and removes
+  retired `config.yaml` sections. Everything removed is backed up to `.kit-backup/<date>/`.
+  Upgrading a 0.4.x project therefore cleans out the old link.
+- Tests: new projects must not mention an outside knowledge base; an upgrade from 0.4.6 must
+  remove the link without losing the owner's files.
+
 ## 0.4.6 (2026-12-08)
 - The pre-commit secret check (rule S2) is installed automatically when a project is created
   with `--git`, and every Claude Code session reminds you when it's missing.

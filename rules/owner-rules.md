@@ -16,7 +16,6 @@ Owner: {{OWNER_NAME}}. Agents never edit this folder. Propose changes in `wiki/p
 - Enabling a provider, integration or external service.
 - Editing `rules/` or `skills/`.
 - Recording a decision in `wiki/decisions.md`: the agent shows the draft with its scope first.
-- Sending anything to the Second Brain: only the owner ticks the privacy checklist.
 - Git: committing, pushing, merging, force-pushing or rewriting history. The agent shows
   a short summary of the changes first; each commit or push needs its own yes.
 

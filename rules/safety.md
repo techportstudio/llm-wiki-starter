@@ -1,6 +1,6 @@
 # Safety rules S1 to S9 (PROTECTED)
 
-Wording of S8 and S9 approved by the owner on 2026-12-08.
+Wording of S8 approved by the owner on 2026-12-08; S9 revised for kit 0.5.0 (2026-12-09).
 
 These are written POLICY. Which ones are also technically enforced is tracked in
 `controls.md`. Do not describe a rule as enforced unless `controls.md` says so.
@@ -17,5 +17,6 @@ These are written POLICY. Which ones are also technically enforced is tracked in
 - **S7 Incident response**: if a secret is exposed, follow `incident.md` at once.
 - **S8 Destructive actions**: no deleting, deploying, spending money, committing, pushing,
   merging or rewriting Git history without the owner's explicit confirmation in the session.
-- **S9 Boundaries**: no automatic downward sync from central guidance; upward sharing only
-  through reviewed proposal files.
+- **S9 Boundaries**: the project is self-contained. It has no built-in link to an outside
+  knowledge base; nothing is copied in automatically, and nothing leaves it except under S4
+  with the owner's approval.

@@ -2,23 +2,21 @@
 # Create a new project from this starter kit. Never prompts; never reads stdin.
 #
 # Usage: scripts/new-project [--name|-n NAME] [--type|-t TYPE] [--owner|-o OWNER]
-#                            [--dest|-d DIR] [--git] [--inbox DIR] [--no-link]
+#                            [--dest|-d DIR] [--git]
 #                            [--non-interactive|-y] [--help|-h]
 #        scripts/new-project NAME [TYPE] [OWNER]      (positional form)
 # Env fallbacks: PROJECT_NAME, PROJECT_TYPE, OWNER_NAME, PROJECT_DEST, NON_INTERACTIVE
 # Defaults:      my-new-project, general-software, "System Owner",
 #                ./<name>, or ../<name> next to the kit when run from inside the kit
-# Second Brain:  links the project to the inbox saved by scripts/link-second-brain
-#                (or --inbox DIR) and writes its registration draft. Sends nothing.
 # Safety: refuses to write into a non-empty destination (exits 1, never overwrites).
 set -euo pipefail
 exec </dev/null   # guarantee no interactive input
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "new-project: $*" >&2; exit 1; }
 need() { [ $# -ge 2 ] && [ -n "$2" ] || die "$1 needs a non-empty value"; }
 
-F_NAME=""; F_TYPE=""; F_OWNER=""; DEST="${PROJECT_DEST:-}"; GIT_INIT=0; F_INBOX=""; NO_LINK=0
+F_NAME=""; F_TYPE=""; F_OWNER=""; DEST="${PROJECT_DEST:-}"; GIT_INIT=0
 # NON_INTERACTIVE is accepted for compatibility; this script is always non-interactive.
 if [ "${NON_INTERACTIVE:-true}" = "false" ]; then
   echo "new-project: NON_INTERACTIVE=false ignored; interactive mode is not supported." >&2
@@ -37,9 +35,6 @@ while [ $# -gt 0 ]; do
     --dest=*)  need "${1%%=*}" "${1#*=}"; DEST="${1#*=}"; shift ;;
     -y|--non-interactive) shift ;;
     --git) GIT_INIT=1; shift ;;
-    --inbox) need "$@"; F_INBOX="$2"; shift 2 ;;
-    --inbox=*) need "${1%%=*}" "${1#*=}"; F_INBOX="${1#*=}"; shift ;;
-    --no-link) NO_LINK=1; shift ;;
     -h|--help) usage; exit 0 ;;
     --) shift; positional+=("$@"); break ;;
     -*) die "unknown option: $1 (see --help)" ;;
@@ -84,24 +79,9 @@ abs_path() {
 KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 [ -f "$KIT_ROOT/.kit/README.project.md" ] ||
   die "run this from the llm-wiki-starter kit, not from a project made with it"
-. "$KIT_ROOT/scripts/_upward.sh"
+# Absolute folder path with forward slashes (C:/... under Git Bash on Windows).
+abs_dir() { ( cd "$1" && { pwd -W 2>/dev/null || pwd -P; } ); }
 
-# Second Brain inbox to link (checked now, so a bad --inbox changes nothing).
-INBOX=""; LINK_NOTE=""
-if [ "$NO_LINK" -eq 0 ]; then
-  if [ -n "$F_INBOX" ]; then
-    INBOX="${F_INBOX//\\//}"
-    case "$INBOX" in *://*) die "--inbox must be a local folder, not a URL (nothing changed)" ;; esac
-    [ -d "$INBOX" ] || die "--inbox folder not found: $INBOX (nothing changed)"
-  else
-    INBOX="$(user_inbox)"
-    if [ -n "$INBOX" ] && [ ! -d "$INBOX" ]; then
-      LINK_NOTE="saved Second Brain inbox not found ($INBOX); project not linked"; INBOX=""
-    fi
-  fi
-  [ -z "$INBOX" ] || INBOX="$(abs_dir "$INBOX")"
-  case "$INBOX" in *'"'*|*$'\n'*) die "inbox path must not contain quotes or new lines" ;; esac
-fi
 # Default destination: ./<name>, or next to the kit when run from inside the kit.
 HERE="$(pwd -P)"
 case "$HERE/" in
@@ -170,26 +150,13 @@ N="$(esc "$NAME")"; T="$(esc "$TYPE")"; O="$(esc "$OWNER")"; D="$(esc "$TODAY")"
       -e "s|{{OWNER_NAME}}|$O|g" -e "s|{{CREATED_DATE}}|$D|g" "$f" > "$f.tmp.$$"
   cat "$f.tmp.$$" > "$f" && rm -f "$f.tmp.$$"
 done
-chmod +x "$DEST"/scripts/setup-security "$DEST"/scripts/register-project \
-         "$DEST"/scripts/new-lesson "$DEST"/scripts/new-entry "$DEST"/scripts/send-upward "$DEST"/scripts/link-second-brain \
+chmod +x "$DEST"/scripts/setup-security \
          "$DEST"/scripts/search "$DEST"/scripts/task "$DEST"/scripts/doctor "$DEST"/scripts/sync-skills "$DEST"/scripts/py \
          "$DEST"/scripts/cleanup "$DEST"/scripts/digest "$DEST"/scripts/lint "$DEST"/scripts/build-index \
          "$DEST"/scripts/hooks/* 2>/dev/null || true
 
 # Make approved skills load in Claude Code (.claude/skills) and Codex/Gemini (.agents/skills).
 bash "$DEST/scripts/py" "$DEST/scripts/sync-skills" --quiet >/dev/null || echo "new-project: skills not synced (run scripts/sync-skills)" >&2
-
-# Link to the Second Brain and draft the registration. Nothing leaves the project.
-REG_FILE=""
-if [ -n "$INBOX" ]; then
-  set_cfg_inbox "$DEST/config.yaml" "$INBOX"
-  mark_status_inbox "$DEST/wiki/status.md" "$INBOX"
-  REG_OUT="$( cd "$DEST" && bash scripts/register-project )"
-  REG_FILE="$(printf '%s\n' "$REG_OUT" | sed -n 's/^Wrote //p')"
-  [ -n "$REG_FILE" ] || die "could not write the registration draft"
-  printf '\n## [%s] setup | Linked to the Second Brain\n- Inbox: `%s` (upward only).\n- Registration draft: %s (not sent; owner reviews it, then scripts/send-upward).\n' \
-    "$TODAY" "$INBOX" "$REG_FILE" >> "$DEST/wiki/log.md"
-fi
 
 if [ "$GIT_INIT" -eq 1 ]; then
   git -C "$DEST" init -q
@@ -201,7 +168,7 @@ fi
 
 trap - EXIT
 # Remember where the kit lives, so projects can tell when a newer kit is available.
-SETTINGS="$(user_settings_file)"
+SETTINGS="${LLM_WIKI_SETTINGS:-$HOME/.llm-wiki/settings}"
 if mkdir -p "$(dirname "$SETTINGS")" 2>/dev/null; then
   { [ -f "$SETTINGS" ] && grep -v '^kit_path=' "$SETTINGS" || true; } > "$SETTINGS.tmp.$$"
   echo "kit_path=$(abs_dir "$KIT_ROOT")" >> "$SETTINGS.tmp.$$" && mv "$SETTINGS.tmp.$$" "$SETTINGS"
@@ -210,21 +177,9 @@ cat <<MSG
 Created project "$NAME" ($TYPE) for $OWNER at:
   $DEST
 MSG
-if [ -n "$REG_FILE" ]; then
-  cat <<MSG
-Linked to your Second Brain: $INBOX
-  Registration draft: $REG_FILE (not sent yet; Claude Code reminds you each session)
-MSG
-elif [ "$NO_LINK" -eq 1 ]; then
-  echo "Not linked to a Second Brain (--no-link)."
-else
-  [ -z "$LINK_NOTE" ] || echo "new-project: $LINK_NOTE" >&2
-  echo "Not linked to a Second Brain. To link every new project: scripts/link-second-brain DIR"
-fi
 cat <<MSG
 Next steps (owner):
   1. Review pending decisions in wiki/status.md.
   2. Run scripts/setup-security to check secret protection.
   3. Drop sources into raw/ and ask your agent to ingest them (prompts/ingest.md).
 MSG
-[ -z "$REG_FILE" ] || echo "  4. Fill in and send the registration draft: scripts/send-upward $REG_FILE"
