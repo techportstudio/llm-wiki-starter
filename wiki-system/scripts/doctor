@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One health check for this project. Read-only: reports, never changes anything.
 
-Usage: scripts/doctor
+Usage: wiki-system/scripts/doctor
 Checks setup, tools, session memory hooks, memory freshness,
 wiki lint and secret protection. Exit code 1 if any WARN.
 """
@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 WIKI = ROOT / "wiki"
 warns = 0
 
@@ -77,7 +77,7 @@ def main():
     print("2. Tools")
     ok(f"python {sys.version.split()[0]}") if sys.version_info >= (3, 8) else warn("python 3.8+ needed")
     if not shutil.which("python3"):
-        info("no 'python3' command: hooks still work through scripts/py; run scripts as 'scripts/py scripts/<name>'")
+        info("no 'python3' command: hooks still work through wiki-system/scripts/py; run scripts as 'wiki-system/scripts/py wiki-system/scripts/<name>'")
     for tool, need in (("bash", True), ("git", True), ("gitleaks", False)):
         if shutil.which(tool):
             ok(f"{tool} found")
@@ -98,11 +98,11 @@ def main():
         warn("last session ended without updating wiki/handoff.md (the next session will be told)")
     info("other tools (Codex, Gemini, local models) follow the reading order in AGENTS.md")
 
-    code, out = run([sys.executable, "scripts/sync-skills", "--check", "--quiet"])
+    code, out = run([sys.executable, "wiki-system/scripts/sync-skills", "--check", "--quiet"])
     if code != 0:
-        warn("scripts/sync-skills did not run")
+        warn("wiki-system/scripts/sync-skills did not run")
     elif out.strip():
-        warn("skills out of sync with skills/: run scripts/sync-skills")
+        warn("skills out of sync with skills/: run wiki-system/scripts/sync-skills")
     else:
         ok("approved skills loaded for Claude Code (.claude/skills) and Codex/Gemini (.agents/skills)")
 
@@ -121,18 +121,18 @@ def main():
     pending = len(re.findall(r"\| PENDING \|", read(WIKI / "status.md")))
     info(f"owner decisions pending in wiki/status.md: {pending}")
     runs = re.findall(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] \w+ \| Monthly cleanup", read(WIKI / "log.md"))
-    info(f"last monthly cleanup: {runs[-1] if runs else 'never'} (scripts/cleanup)")
+    info(f"last monthly cleanup: {runs[-1] if runs else 'never'} (wiki-system/scripts/cleanup)")
     pend = [p.name for p in (WIKI / "archive").glob("*.md") if re.search(r"(?m)^_Summary pending:", read(p))]
     if pend:
         warn("archive summaries pending: " + ", ".join(pend))
 
     print("5. Wiki lint")
-    code, out = run([sys.executable, "scripts/lint"])
+    code, out = run([sys.executable, "wiki-system/scripts/lint"])
     m = re.search(r"(\d+) error\(s\), (\d+) warning\(s\)", out)
     if not m:
-        warn("scripts/lint did not run")
+        warn("wiki-system/scripts/lint did not run")
     elif int(m.group(1)):
-        warn(f"lint: {m.group(1)} error(s), {m.group(2)} warning(s); run scripts/lint")
+        warn(f"lint: {m.group(1)} error(s), {m.group(2)} warning(s); run wiki-system/scripts/lint")
     else:
         ok(f"lint: 0 errors, {m.group(2)} warning(s)")
 
@@ -140,16 +140,16 @@ def main():
     hook = ROOT / ".git" / "hooks" / "pre-commit"
     if not (ROOT / ".git").is_dir():
         info("not a git repository yet")
-    elif hook.exists() and filecmp.cmp(hook, ROOT / "scripts" / "hooks" / "pre-commit", shallow=False):
+    elif hook.exists() and filecmp.cmp(hook, ROOT / "wiki-system" / "scripts" / "hooks" / "pre-commit", shallow=False):
         ok("pre-commit secret check installed")
     else:
-        warn("pre-commit secret check not installed (scripts/setup-security --install-pre-commit)")
-    code, out = run(["bash", "scripts/setup-security"])
+        warn("pre-commit secret check not installed (wiki-system/scripts/setup-security --install-pre-commit)")
+    code, out = run(["bash", "wiki-system/scripts/setup-security"])
     m = re.search(r"Result: (\d+) warning", out)
     if not m:
-        warn("scripts/setup-security did not run")
+        warn("wiki-system/scripts/setup-security did not run")
     elif int(m.group(1)):
-        warn(f"setup-security: {m.group(1)} warning(s); run scripts/setup-security")
+        warn(f"setup-security: {m.group(1)} warning(s); run wiki-system/scripts/setup-security")
     else:
         ok("setup-security: no warnings")
 

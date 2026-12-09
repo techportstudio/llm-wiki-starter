@@ -4,7 +4,9 @@ updated: {{CREATED_DATE}}
 ---
 # Wiki index: {{PROJECT_NAME}}
 
-Map of all project memory. Rebuild the page list with `scripts/build-index --apply`.
+Catalog of all project memory: read it first, then open only the pages you need. Below the
+core pages, every source and topic page is listed with a one-line summary, grouped by type;
+rebuild that part with `wiki-system/scripts/build-index --apply`.
 
 ## Core pages
 - [Status](status.md): current state and pending owner decisions
@@ -18,9 +20,9 @@ Map of all project memory. Rebuild the page list with `scripts/build-index --app
 - [Proposals](proposals/README.md): proposed changes to protected files
 
 <!-- BEGIN AUTO PAGES -->
-## Source pages
+## Sources
 (none yet)
 
-## Topic pages
+## Topics
 (none yet)
 <!-- END AUTO PAGES -->

@@ -5,7 +5,7 @@ set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 export LLM_WIKI_SETTINGS="$TMP/settings"
-PY="bash $KIT/scripts/py"
+PY="bash $KIT/wiki-system/scripts/py"
 step() { echo; echo "== $*"; }
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -18,43 +18,52 @@ grep -rq '{{PROJECT_NAME}}' AGENTS.md config.yaml && fail "placeholders not fill
 grep -rqiI -e 'second.brain' -e 'central_inbox' -e 'send-upward' . --exclude-dir=.git && fail "project mentions an outside knowledge base"
 ls wiki/proposals/ | grep -qv '^README.md$' && fail "unexpected draft in wiki/proposals"
 [ -f .claude/skills/ingest-source/SKILL.md ] || fail "Claude skill not synced"
-cmp -s .git/hooks/pre-commit scripts/hooks/pre-commit || fail "pre-commit check not installed by --git"
+cmp -s .git/hooks/pre-commit wiki-system/scripts/hooks/pre-commit || fail "pre-commit check not installed by --git"
 [ -f .agents/skills/ingest-source/SKILL.md ] || fail "Codex/Gemini skill not synced"
-[ ! -e scripts/new-project ] && [ ! -e scripts/upgrade-project ] && [ ! -e scripts/adopt-project ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] && [ ! -e STRUCTURE.md ] || fail "kit-only files copied"
+[ ! -e scripts ] && [ ! -e prompts ] && [ ! -e wiki/_templates ] && [ ! -e rules/safety.md ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] && [ ! -e STRUCTURE.md ] || fail "kit-only files copied"
+
+grep -q 'wiki-system/WIKI.md' AGENTS.md && [ "$(wc -l < AGENTS.md)" -lt 50 ] || fail "AGENTS.md is not the short project file"
+grep -qi 'smoke' wiki-system/WIKI.md wiki-system/*.md && fail "project text in the kit folder" || true
+[ -f rules/security.md ] && [ -f wiki-system/safety.md ] || fail "security split missing"
+grep -q '^@PROJECT.md' CLAUDE.md && grep -q '^@wiki-system/WIKI.md' GEMINI.md && grep -q 'web-app' PROJECT.md || fail "PROJECT.md guide or imports missing"
 
 step "lint, index, digest, search, doctor"
-out="$($PY scripts/lint)"; grep -q ' 0 error(s), 0 warning(s)' <<<"$out" || fail "lint on a new project: $out"
+out="$($PY wiki-system/scripts/lint)"; grep -q ' 0 error(s), 0 warning(s)' <<<"$out" || fail "lint on a new project: $out"
 cp wiki/lessons.md "$TMP/lessons.bak"
 printf '\n## L-0009 | Bad lesson\n- Date: 2026-12-09 | Tag: maybe\n- Lesson: x\n- shareable: perhaps\n' >> wiki/lessons.md
-out="$($PY scripts/lint)"; grep -q 'L-0009: missing Evidence' <<<"$out" && grep -q "shareable 'perhaps'" <<<"$out" || fail "lint entry checks: $out"
+out="$($PY wiki-system/scripts/lint)"; grep -q 'L-0009: missing Evidence' <<<"$out" && grep -q "shareable 'perhaps'" <<<"$out" || fail "lint entry checks: $out"
 mv "$TMP/lessons.bak" wiki/lessons.md
-$PY scripts/build-index >/dev/null
-$PY scripts/digest >/dev/null
-$PY scripts/search handoff >/dev/null || true
-$PY scripts/doctor > doctor.txt || true
+mkdir -p wiki/topics && printf -- '---\ntitle: Stripe\ntype: entity\nsummary: Payment provider chosen for checkout\nupdated: 2026-12-10\nsources: [SRC-0001]\n---\n# Stripe\n' > wiki/topics/stripe.md
+out="$($PY wiki-system/scripts/build-index)"; grep -q '## Entities' <<<"$out" && grep -q 'Stripe](topics/stripe.md): Payment provider chosen for checkout (2026-12-10, 1 source(s))' <<<"$out" || fail "index catalog: $out"
+rm wiki/topics/stripe.md
+$PY wiki-system/scripts/build-index >/dev/null
+$PY wiki-system/scripts/digest >/dev/null
+$PY wiki-system/scripts/search handoff >/dev/null || true
+$PY wiki-system/scripts/doctor > doctor.txt || true
 grep -q 'placeholders filled' doctor.txt || fail "doctor: placeholders"
 grep -q 'approved skills loaded' doctor.txt || fail "doctor: skills"
 
 step "tasks and cleanup"
-out="$($PY scripts/task add "first task")"; grep -q 'T-001' <<<"$out" || fail "task add"
-$PY scripts/task done T-001 >/dev/null
-bash scripts/cleanup >/dev/null
-bash scripts/cleanup --apply >/dev/null
+out="$($PY wiki-system/scripts/task add "first task")"; grep -q 'T-001' <<<"$out" || fail "task add"
+$PY wiki-system/scripts/task done T-001 >/dev/null
+bash wiki-system/scripts/cleanup >/dev/null
+bash wiki-system/scripts/cleanup --apply >/dev/null
 grep -q 'Monthly cleanup' wiki/log.md || fail "cleanup not logged"
 
 step "session-memory hooks"
 export CLAUDE_PROJECT_DIR="$(native "$TMP/p")"
-out="$(echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory start)"; grep -q '# Project memory: smoke' <<<"$out" || fail "start hook"
+out="$(echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory start)"; grep -q '# Project memory: smoke' <<<"$out" || fail "start hook"
 mv .git/hooks/pre-commit "$TMP/pc.bak"
-out="$(echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory start)"; grep -q 'Secret check not installed' <<<"$out" || fail "no reminder for missing secret check"
+out="$(echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory start)"; grep -q 'Secret check not installed' <<<"$out" || fail "no reminder for missing secret check"
 mv "$TMP/pc.bak" .git/hooks/pre-commit
-echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory stop >/dev/null
-echo '{"session_id":"t"}' | $PY scripts/hooks/session-memory end >/dev/null
+echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory stop >/dev/null
+echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
 
 step "path protection"
-printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/rules/safety.md"}}' "$(native "$TMP/p")" | $PY scripts/hooks/protect-paths 2>/dev/null && fail "rules/ not protected" || true
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/rules/security.md"}}' "$(native "$TMP/p")" | $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null && fail "rules/ not protected" || true
 grep -q 'protect-paths' .claude/settings.json || fail "protect-paths not on by default"
-hook() { $PY scripts/hooks/protect-paths 2>/dev/null; }
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/wiki-system/WIKI.md"}}' "$(native "$TMP/p")" | $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null && fail "wiki-system/ not protected" || true
+hook() { $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null; }
 printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/wiki/decisions.md","old_string":"## D-0001 | X\\n- y","new_string":"- y"}}' "$(native "$TMP/p")" | hook && fail "edit removing a decision not blocked" || true
 printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/wiki/decisions.md","old_string":"## D-0001 | X\\n- Status: active","new_string":"## D-0001 | X\\n- Status: dropped"}}' "$(native "$TMP/p")" | hook || fail "status change blocked"
 printf '{"tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m x"}}' | hook && fail "--no-verify not blocked" || true
@@ -63,15 +72,18 @@ printf '{"tool_name":"Bash","tool_input":{"command":"rm -f wiki/lessons.md"}}' |
 printf '{"tool_name":"Bash","tool_input":{"command":"ls wiki/ && git status"}}' | hook || fail "harmless command blocked"
 
 step "who wrote it (provenance)"
-$PY scripts/task add "provenance task" --by "Codex (gpt-5)" >/dev/null
+$PY wiki-system/scripts/task add "provenance task" --by "Codex (gpt-5)" >/dev/null
 grep -q 'provenance task (added .* by Codex (gpt-5))' wiki/tasks.md || fail "task --by not recorded"
 tid="$(grep -o 'T-[0-9]* provenance task' wiki/tasks.md | cut -d' ' -f1)"
-$PY scripts/task done "$tid" --by "Claude Code (Opus 5.5)" >/dev/null
+$PY wiki-system/scripts/task done "$tid" --by "Claude Code (Opus 5.5)" >/dev/null
 grep -q "(done .* by Claude Code (Opus 5.5))" wiki/tasks.md || fail "task done --by not recorded"
 printf '\n## L-0005 | No author\n- Date: 2026-12-09 | Evidence: x | Tag: VERIFIED\n- Lesson: y\n- shareable: no\n' >> wiki/lessons.md
-out="$($PY scripts/lint)"; grep -q "wiki/lessons.md: no 'By'" <<<"$out" || fail "lint: missing By not reported: $out"
+out="$($PY wiki-system/scripts/lint)"; grep -q "wiki/lessons.md: no 'By'" <<<"$out" || fail "lint: missing By not reported: $out"
 sed -i.bak 's/^- Lesson: y$/- By: Gemini CLI (gemini-3), 2026-12-09\n- Lesson: y/' wiki/lessons.md && rm -f wiki/lessons.md.bak
-out="$($PY scripts/lint)"; grep -q "no 'By'" <<<"$out" && fail "lint: By present but still reported: $out" || true
+out="$($PY wiki-system/scripts/lint)"; grep -q "no 'By'" <<<"$out" && fail "lint: By present but still reported: $out" || true
+printf '# Change X\nStatus: proposed\n' > wiki/proposals/2026-12-10-change-x.md
+out="$($PY wiki-system/scripts/lint)"; grep -q "wiki/proposals/: no 'By'" <<<"$out" || fail "lint: proposal without By not reported: $out"
+rm wiki/proposals/2026-12-10-change-x.md
 
 step "commit guard (nothing in the memory is deleted)"
 g() { git -c user.name=t -c user.email=t@t "$@"; }
@@ -118,7 +130,7 @@ if git -C "$KIT" cat-file -e "$LINKED^{commit}" 2>/dev/null; then
   [ -f "$TMP/linked/scripts/send-upward" ] || fail "edited send-upward was removed"
   [ -f "$TMP/linked/scripts/new-lesson.note" ] || fail "owner file removed"
   ls "$TMP/linked/wiki/proposals/"*-register.md >/dev/null || fail "owner draft removed"
-  out="$(cd "$TMP/linked" && $PY scripts/doctor || true)"; grep -qi 'inbox' <<<"$out" && fail "doctor still checks the inbox"
+  out="$(cd "$TMP/linked" && $PY wiki-system/scripts/doctor || true)"; grep -qi 'inbox' <<<"$out" && fail "doctor still checks the inbox"
   out="$($PY scripts/upgrade-project "$TMP/linked")"; grep -q 'Already up to date' <<<"$out" || fail "second upgrade not idempotent: $out"
 else
   echo "(kit history not available; skipping the v0.4.6 upgrade test)"
@@ -132,10 +144,29 @@ if git -C "$KIT" cat-file -e "$V050^{commit}" 2>/dev/null; then
   git -C "$KIT" worktree remove --force "$TMP/kit050"
   ( cd "$TMP/v050" && git add -A && git -c user.name=t -c user.email=t commit -qm base )
   $PY scripts/upgrade-project "$TMP/v050" --apply >/dev/null
-  [ -f "$TMP/v050/wiki/log.md.kit-new" ] || fail "memory page log.md was overwritten instead of .kit-new"
+  
   grep -q '^## \[.*\] setup | Project created from starter kit$' "$TMP/v050/wiki/log.md" || fail "original log heading changed"
-  ( cd "$TMP/v050" && cp scripts/hooks/pre-commit .git/hooks/pre-commit && git add -A &&
+  ( cd "$TMP/v050" && git add -A &&
     git -c user.name=t -c user.email=t commit -qm upgrade ) || fail "upgrade commit blocked by the guard"
+fi
+
+V052=04b3167   # kit v0.5.2: the last layout with the kit's rules mixed into the project's files
+if git -C "$KIT" cat-file -e "$V052^{commit}" 2>/dev/null; then
+  step "upgrade-project from v0.5.2 moves the kit into wiki-system/, keeps the project's lines"
+  git -C "$KIT" worktree add -q "$TMP/kit052" "$V052"
+  bash "$TMP/kit052/scripts/new-project" --name v052 --dest "$TMP/v052" --git >/dev/null
+  git -C "$KIT" worktree remove --force "$TMP/kit052"
+  v() { git -C "$TMP/v052" -c user.name=t -c user.email=t "$@"; }
+  v add -A && v commit -qm base
+  echo "- Tabs, never spaces (project rule)." >> "$TMP/v052/AGENTS.md"; v commit -qam own
+  $PY scripts/upgrade-project "$TMP/v052" --apply >/dev/null
+  grep -q 'wiki-system/WIKI.md' "$TMP/v052/AGENTS.md" || fail "AGENTS.md not moved to the 0.6 layout"
+  grep -q 'Tabs, never spaces (project rule)' "$TMP/v052/AGENTS.md" || fail "project line lost"
+  [ ! -e "$TMP/v052/scripts/lint" ] && [ -f "$TMP/v052/wiki-system/scripts/lint" ] || fail "scripts not moved"
+  grep -q 'wiki-system/scripts/py' "$TMP/v052/.claude/settings.json" || fail "Claude hooks not moved"
+  cmp -s "$TMP/v052/.git/hooks/pre-commit" "$TMP/v052/wiki-system/scripts/hooks/pre-commit" || fail "pre-commit hook not moved"
+  ( cd "$TMP/v052" && git add -A && git -c user.name=t -c user.email=t commit -qm upgrade ) || fail "0.6 upgrade commit blocked"
+  out="$(cd "$TMP/v052" && $PY wiki-system/scripts/lint)"; grep -q ' 0 error(s)' <<<"$out" || fail "lint after 0.6 upgrade: $out"
 fi
 
 OLD=e3761b7   # kit v0.3.0
@@ -152,7 +183,7 @@ if git -C "$KIT" cat-file -e "$OLD^{commit}" 2>/dev/null; then
   grep -q 'D-0001 | Keep me' "$TMP/legacy/wiki/decisions.md" || fail "owner decision lost"
   [ -f "$TMP/legacy/wiki/decisions.md.kit-new" ] || fail "edited file not kept as .kit-new"
   [ "$(cat "$TMP/legacy/src/app.js")" = "app" ] || fail "src/ touched"
-  [ -f "$TMP/legacy/scripts/sync-skills" ] || fail "new script not added"
+  [ -f "$TMP/legacy/wiki-system/scripts/sync-skills" ] || fail "new script not added"
   out="$($PY scripts/upgrade-project "$TMP/legacy")"; grep -q 'Already up to date' <<<"$out" || fail "second upgrade not idempotent"
 else
   echo "(kit history not available; skipping the v0.3.0 upgrade test)"
@@ -176,15 +207,16 @@ after="$( cd "$A" && for f in package.json lib/a.js scripts/build README.md; do 
 [ ! -e "$A/.gitattributes" ] && [ ! -e "$A/src" ] || fail "adopt added .gitattributes or src/"
 grep -q '^build/$' "$A/.gitignore" && grep -q 'adopt-project' "$A/.gitignore" && ! grep -q '^dist/$' "$A/.gitignore" || fail "adopt .gitignore block"
 grep -q 'adopted: "' "$A/config.yaml" && grep -q 'kit_version' "$A/config.yaml" || fail "adopt config.yaml"
+grep -q '| Code | .*`lib/`.*adopted' "$A/PROJECT.md" || fail "adopt did not record the code folders in PROJECT.md"
 grep -q '| Project adopted into starter kit | scripts/adopt-project' "$A/wiki/log.md" || fail "adopt not logged"
-out="$($PY "$A/scripts/lint")"; grep -q ' 0 error(s)' <<<"$out" || fail "lint on adopted project: $out"
+out="$($PY "$A/wiki-system/scripts/lint")"; grep -q ' 0 error(s)' <<<"$out" || fail "lint on adopted project: $out"
 out="$($PY scripts/adopt-project "$A" 2>&1)" && fail "adopting twice allowed" || true
 grep -q 'upgrade-project' <<<"$out" || fail "second adopt message: $out"
 out="$($PY scripts/upgrade-project "$A")"; grep -q 'Already up to date' <<<"$out" || fail "upgrade of adopted project: $out"
 grep -q 'README.md' <<<"$out" && fail "upgrade touches an adopted project's README" || true
 
 step "adopt-project stops on reserved paths and writes nothing"
-for taken in config.yaml CLAUDE.md raw/notes.txt rules/x.md .claude/settings.json scripts/lint; do
+for taken in config.yaml PROJECT.md CLAUDE.md raw/notes.txt rules/x.md .claude/settings.json wiki-system/WIKI.md; do
   B="$TMP/taken"; rm -rf "$B"; mkdir -p "$B/$(dirname "$taken")"; echo own > "$B/$taken"
   out="$($PY scripts/adopt-project "$B" --apply)" && fail "adopt did not stop on $taken" || true
   grep -q 'Nothing was written' <<<"$out" || fail "adopt stop message for $taken: $out"

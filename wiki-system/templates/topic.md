@@ -1,5 +1,7 @@
 ---
 title:
+type: concept   # entity | concept | comparison | overview | synthesis
+summary: <one line for the index>
 updated:
 created_by: <tool> (<model>)
 updated_by: <tool> (<model>)

@@ -2,12 +2,12 @@
 # Run a Python script with whatever Python 3 this computer has: python3, python or py -3.
 # Used by the Claude Code hooks and other scripts so they also work on Windows (Git Bash),
 # where "python3" is often missing or a Microsoft Store placeholder.
-# Usage: scripts/py SCRIPT [ARGS...]
+# Usage: wiki-system/scripts/py SCRIPT [ARGS...]
 for cand in python3 python; do
   if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
     exec "$cand" "$@"
   fi
 done
 if command -v py >/dev/null 2>&1 && py -3 -c '' >/dev/null 2>&1; then exec py -3 "$@"; fi
-echo "scripts/py: Python 3.8+ not found (install it from python.org)" >&2
+echo "wiki-system/scripts/py: Python 3.8+ not found (install it from python.org)" >&2
 exit 1

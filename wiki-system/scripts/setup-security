@@ -2,10 +2,10 @@
 # Check secret protection and report which controls are actually in place.
 # Read-only by default. Never prints secret values.
 #
-# Usage: scripts/setup-security [--install-pre-commit] [--help]
+# Usage: wiki-system/scripts/setup-security [--install-pre-commit] [--help]
 set -uo pipefail
 exec </dev/null
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; cd "$ROOT"
 INSTALL=0
 for a in "$@"; do case "$a" in
   --install-pre-commit) INSTALL=1 ;;
@@ -49,14 +49,14 @@ else info "no dedicated scanner (e.g. gitleaks) installed"; fi
 echo "3. Pre-commit hook"
 if [ -d .git ]; then
   if [ "$INSTALL" -eq 1 ]; then
-    if [ -e .git/hooks/pre-commit ] && ! cmp -s .git/hooks/pre-commit scripts/hooks/pre-commit; then
+    if [ -e .git/hooks/pre-commit ] && ! cmp -s .git/hooks/pre-commit wiki-system/scripts/hooks/pre-commit; then
       warn "a different .git/hooks/pre-commit exists; not overwritten"
     else
-      cp scripts/hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+      cp wiki-system/scripts/hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
       ok "installed .git/hooks/pre-commit"
     fi
   fi
-  if cmp -s .git/hooks/pre-commit scripts/hooks/pre-commit 2>/dev/null; then
+  if cmp -s .git/hooks/pre-commit wiki-system/scripts/hooks/pre-commit 2>/dev/null; then
     ok "kit pre-commit hook installed (test it, then record in rules/controls.md)"
   else info "kit pre-commit hook not installed (use --install-pre-commit)"; fi
 else info "not a Git repository; pre-commit hook not applicable"; fi

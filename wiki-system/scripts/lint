@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Wiki lint: reports problems and proposes repairs. Never rewrites content.
 
-Usage: scripts/lint                     full report (exit 1 if errors found)
-       scripts/lint --stale-only        pages not updated for stale_flag_after_days
-       scripts/lint --archive-log [--apply]
+Usage: wiki-system/scripts/lint                     full report (exit 1 if errors found)
+       wiki-system/scripts/lint --stale-only        pages not updated for stale_flag_after_days
+       wiki-system/scripts/lint --archive-log [--apply]
                                         list (or move to wiki/archive/) log entries
                                         older than log_archive_after_days
 """
@@ -13,12 +13,13 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 WIKI = ROOT / "wiki"
 TODAY = dt.date.today()
 DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 SKIP_DIRS = {"_templates", "archive"}
+PAGE_TYPES = ("entity", "concept", "comparison", "overview", "synthesis")
 
 
 def cfg(key, default):
@@ -289,7 +290,8 @@ def entry_checks(warns):
         warns.append(f"wiki/sources.md: {x} used more than once")
     no_by(warns, "wiki/sources.md", src_no_by)
 
-    # 7. Proposals (older kits' upward drafts, which have a '- **Kind:**' field, are skipped)
+    # 7. Proposals (files with a '- **Kind:**' field are not proposals and are skipped)
+    prop_no_by = []
     for f in sorted((WIKI / "proposals").glob("*.md")):
         t = f.read_text(errors="replace")
         if f.name == "README.md" or re.search(r"(?m)^- \*\*Kind:\*\*", t):
@@ -299,6 +301,9 @@ def entry_checks(warns):
             warns.append(f"{rel(f)}: no status line (proposed, approved, rejected or applied)")
         elif st.group(1).lower() not in ("proposed", "approved", "rejected", "applied"):
             warns.append(f"{rel(f)}: status '{st.group(1)}' is not proposed, approved, rejected or applied")
+        if not re.search(r"(?mi)^\W*by\W*:\s*\S", t):
+            prop_no_by.append(rel(f))
+    no_by(warns, "wiki/proposals/", prop_no_by)
 
 
 def full():
@@ -312,6 +317,8 @@ def full():
         errors.append("AGENTS.md is missing.")
 
     page_no_by = []
+
+    no_summary = []
     all_pages = list(pages())
     inbound = {p.resolve(): 0 for p in all_pages}
     titles = {}
@@ -329,6 +336,10 @@ def full():
                 warns.append(f"{r}: no 'updated' date in front matter.")
         if p.parent.name in ("topics", "sources") and not fm.get("created_by"):
             page_no_by.append(r)
+        if p.parent.name in ("topics", "sources") and (not fm.get("summary") or fm["summary"].startswith("<")):
+            no_summary.append(r)
+        if p.parent.name == "topics" and fm.get("type") and fm["type"].split()[0] not in PAGE_TYPES:
+            warns.append(f"{r}: type '{fm['type']}' (use one of: {', '.join(PAGE_TYPES)})")
         for target in LINK_RE.findall(body(t)):
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
@@ -375,6 +386,9 @@ def full():
                 warns.append(f"{rel(f)}: not registered in wiki/sources.md (needs ingest).")
 
     no_by(warns, "topic and source pages (front matter created_by)", page_no_by)
+    if no_summary:
+        warns.append(f"{len(no_summary)} page(s) without a one-line 'summary' for the index: "
+                     + ", ".join(no_summary[:5]) + (" ..." if len(no_summary) > 5 else ""))
     entry_checks(warns)
 
     print(f"Wiki lint {TODAY}: {len(errors)} error(s), {len(warns)} warning(s)")

@@ -11,8 +11,9 @@ What it guarantees:
     block of security lines is appended, shown in the preview first.
   - All or nothing: if a reserved path is already taken, nothing is written. Reserved:
       folders  wiki/ raw/ rules/ skills/   (the kit's guards would apply to them)
-      files    config.yaml AGENTS.md CLAUDE.md GEMINI.md .claude/settings.json
-      any other kit file (scripts/, prompts/, ...) that exists with different content
+      files    config.yaml AGENTS.md PROJECT.md CLAUDE.md GEMINI.md .claude/settings.json
+      folder   wiki-system/ (the wiki system's own files)
+      any other kit file that exists with different content
     The command lists every conflict with the owner's options; it never resolves one itself.
   - With git: refuses uncommitted changes; everything is one commit on a new branch
     (kit-adopt). The current branch is not touched. Undo: delete the branch.
@@ -23,7 +24,7 @@ What it guarantees:
     (would change line endings everywhere), src/ and output/ (the code stays where it is).
   - Already a kit project (config.yaml with kit_version)? Use scripts/upgrade-project.
 Afterwards: wiki/log.md records the adoption, wiki/status.md lists the open items (where the
-code lives, hooks, first wiki notes), and scripts/lint and scripts/doctor run. The project's
+code lives, hooks, first wiki notes), and wiki-system/scripts/lint and doctor run. The project's
 own tests or build are run by the owner on the branch before merging.
 """
 import datetime as dt
@@ -36,12 +37,13 @@ from pathlib import Path
 KIT = Path(__file__).resolve().parent.parent
 TODAY = dt.date.today().isoformat()
 SKIP_DIRS = {".git", ".kit", ".github", "tests", "node_modules", "__pycache__", "src", "output"}
+KIT_ONLY_DIRS = {"scripts"}   # top-level scripts/: kit-only tools (new-project, upgrade-project, adopt-project)
 SKIP_FILES = {"README.md", "CHANGELOG.md", "FAQ.md", "STRUCTURE.md", "scripts/new-project",
               "scripts/upgrade-project", "scripts/adopt-project", ".gitattributes", ".gitignore"}
 SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|dsa|ecdsa|ed25519).*|"
                     r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
-RESERVED_DIRS = ("wiki", "raw", "rules", "skills")
-RESERVED_FILES = ("config.yaml", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json")
+RESERVED_DIRS = ("wiki-system", "wiki", "raw", "rules", "skills")
+RESERVED_FILES = ("config.yaml", "AGENTS.md", "PROJECT.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json")
 OPTIONAL = {"engines/README.md", "providers/README.md", "examples/README.md", ".env.example"}
 BRANCH = "kit-adopt"
 ADDED_LIST = ".kit-adopt-added.txt"
@@ -86,6 +88,7 @@ def kit_files():
     for dirpath, dirs, names in os.walk(KIT):
         rel_dir = Path(dirpath).relative_to(KIT).as_posix()
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not (rel_dir == "raw" and d == "private")
+                   and not (rel_dir == "." and d in KIT_ONLY_DIRS)
                    and not (rel_dir == ".claude" and d in ("skills", "state")) and not (rel_dir == "." and d == ".agents")]
         for n in names:
             rel = (Path(rel_dir) / n).as_posix() if rel_dir != "." else n
@@ -99,7 +102,7 @@ def kit_files():
 
 
 def fill(data, values, rel):
-    if rel.startswith("scripts/") or b"{{" not in data:
+    if rel.startswith("wiki-system/scripts/") or b"{{" not in data:
         return data
     try:
         text = data.decode("utf-8")
@@ -192,7 +195,7 @@ def main(args):
             conflicts.append((d + "/", OPTIONS["dir"]))
     for f in RESERVED_FILES:
         if (dest / f).exists():
-            key = "ai" if f in ("AGENTS.md", "CLAUDE.md", "GEMINI.md") else f
+            key = "ai" if f in ("AGENTS.md", "PROJECT.md", "CLAUDE.md", "GEMINI.md") else f
             conflicts.append((f, OPTIONS[key]))
     taken = {c[0] for c in conflicts}
     for rel, src in sorted(kit_files().items()):
@@ -257,16 +260,20 @@ def main(args):
         target = dest / rel
         if target.exists():   # appeared since the check: never overwrite
             die(f"{rel} appeared while adopting; stopped. Added so far: {', '.join(written) or 'nothing'}")
+        if rel == "PROJECT.md" and code:
+            data = data.replace(b"| Code | `src/` (change this if the project uses another layout) |",
+                                ("| Code | " + ", ".join(f"`{c}`" for c in code)
+                                 + " (found when the project was adopted; correct it if needed) |").encode("utf-8"))
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-        if rel.startswith("scripts/"):
+        if rel.startswith("wiki-system/scripts/"):
             target.chmod(target.stat().st_mode | 0o111)
         written.append(rel)
     if gi_change:
         with gi.open("a", encoding="utf-8") as fh:
             fh.write(("" if not gi_text or gi_text.endswith("\n") else "\n") + GI_BLOCK)
     py = [sys.executable]
-    run(py + [str(dest / "scripts" / "sync-skills"), "--quiet"], dest)
+    run(py + [str(dest / "wiki-system" / "scripts" / "sync-skills"), "--quiet"], dest)
     with (dest / "wiki" / "log.md").open("a", encoding="utf-8") as fh:
         fh.write(f"\n## [{TODAY}] setup | Project adopted into starter kit | scripts/adopt-project\n"
                  f"- Added {len(written)} kit file(s); no project file changed"
@@ -275,11 +282,11 @@ def main(args):
                     if has_git else f"- No git: added files are listed in {ADDED_LIST}.\n"))
     st = dest / "wiki" / "status.md"
     items = [f"- Code lives in {', '.join(code) if code else 'the project root'}, not `src/` (adopted "
-             f"{TODAY}). Confirm, then record it as a decision."]
+             f"{TODAY}). Confirm it in PROJECT.md ('Where things live')."]
     if own_hook:
         items.append("- The project has its own git hook; decide how to chain the kit's pre-commit check.")
     if not has_git:
-        items.append("- No git: commit checks are off. Consider `git init` and `scripts/setup-security --install-hook`.")
+        items.append("- No git: commit checks are off. Consider `git init` and `wiki-system/scripts/setup-security --install-pre-commit`.")
     items.append("- First wiki notes: summarize the project's README and docs into `wiki/topics/`, linking the originals.")
     text = st.read_text(encoding="utf-8").replace("- (none yet)", "\n".join(items), 1)
     st.write_text(text, encoding="utf-8")
@@ -288,8 +295,8 @@ def main(args):
             "# Files added by the kit's adopt-project on " + TODAY + ". To undo, remove these files"
             " (the kit never deletes them).\n" + "\n".join(written + [ADDED_LIST]) + "\n", encoding="utf-8")
 
-    lint = run(py + [str(dest / "scripts" / "lint")], dest)
-    doctor = run(py + [str(dest / "scripts" / "doctor")], dest)
+    lint = run(py + [str(dest / "wiki-system" / "scripts" / "lint")], dest)
+    doctor = run(py + [str(dest / "wiki-system" / "scripts" / "doctor")], dest)
     lint_ok = lint.returncode == 0
     committed = False
     if has_git:
@@ -302,7 +309,7 @@ def main(args):
             print("  note: the commit did not go through (your own hook?). Files are staged on "
                   f"{BRANCH}: {(c.stderr or c.stdout).strip()[:300]}")
     print(f"lint: {'passed' if lint_ok else 'FAILED'}; doctor: {'ok' if doctor.returncode == 0 else 'see its report'}"
-          " (run scripts/doctor in the project)")
+          " (run wiki-system/scripts/doctor in the project)")
     if not lint_ok:
         print(lint.stdout.strip()[-800:])
         print("Not finished: fix the lint errors before treating this as a kit project.")

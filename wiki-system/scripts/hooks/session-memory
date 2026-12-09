@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
+ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 WIKI = ROOT / "wiki"
 STATE = ROOT / ".claude" / "state"
 HANDOFF = WIKI / "handoff.md"
@@ -82,7 +82,7 @@ def first_lines(text, n):
 
 def sync_skills():
     """Copy approved skills into .claude/skills and .agents/skills; return what changed."""
-    script = ROOT / "scripts" / "sync-skills"
+    script = ROOT / "wiki-system" / "scripts" / "sync-skills"
     if not script.exists():
         return []
     try:
@@ -125,13 +125,13 @@ def maintenance():
         age = (dt.date.today() - dt.date.fromisoformat(last)).days
         if age > days:
             since = f"last run {last}" if runs else f"never run; project created {last}"
-            out.append(f"- Monthly cleanup due ({since}). Offer to run `scripts/cleanup`, show the "
-                       "report, and run `scripts/cleanup --apply` only after the owner agrees.")
+            out.append(f"- Monthly cleanup due ({since}). Offer to run `wiki-system/scripts/cleanup`, show the "
+                       "report, and run `wiki-system/scripts/cleanup --apply` only after the owner agrees.")
     git_dir, hook = ROOT / ".git", ROOT / ".git" / "hooks" / "pre-commit"
-    kit_hook = ROOT / "scripts" / "hooks" / "pre-commit"
+    kit_hook = ROOT / "wiki-system" / "scripts" / "hooks" / "pre-commit"
     if git_dir.is_dir() and kit_hook.exists() and (not hook.exists() or read(hook) != read(kit_hook)):
         out.append("- Secret check not installed: commits are not scanned for .env files or keys (rule S2). "
-                   "Offer to run `scripts/setup-security --install-pre-commit`; run it only after the "
+                   "Offer to run `wiki-system/scripts/setup-security --install-pre-commit`; run it only after the "
                    "owner agrees.")
     kitnew = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.kit-new")
                     if ".git" not in p.parts and ".kit-backup" not in p.parts)[:10]
@@ -160,7 +160,7 @@ def start(data):
     cfg = read(ROOT / "config.yaml")
     name = re.search(r'(?m)^\s*name:\s*"?([^"\n]*)', cfg)
     out = [f"# Project memory: {name.group(1) if name else ROOT.name}",
-           "(Loaded automatically by scripts/hooks/session-memory. Full map: wiki/index.md;"
+           "(Loaded automatically by wiki-system/scripts/hooks/session-memory. Full map: wiki/index.md;"
            " open other pages only when the task needs them.)", ""]
     if MISSING.exists() and mtime(HANDOFF) < mtime(MISSING):
         out += ["## Previous session ended without updating the handoff",
@@ -177,7 +177,7 @@ def start(data):
         out += ["", f"Owner decisions pending in wiki/status.md: {pending}"]
     synced = sync_skills()
     if synced:
-        out += ["", "## Skills synced from skills/ (scripts/sync-skills)"] + [f"- {l}" for l in synced]
+        out += ["", "## Skills synced from skills/ (wiki-system/scripts/sync-skills)"] + [f"- {l}" for l in synced]
     mt = maintenance()
     if mt:
         out += ["", "## Maintenance"] + mt
