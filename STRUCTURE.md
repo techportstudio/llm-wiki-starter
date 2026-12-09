@@ -2,21 +2,21 @@
 
 | | Folders | Files | Size |
 |---|---|---|---|
-| A new project made with the kit | 29 | 65 | about 100 KB |
-| The template (this kit repository) | 29 | 71 | about 230 KB |
+| A new project made with the kit | 29 | 66 | about 105 KB |
+| The template (this kit repository) | 29 | 72 | about 245 KB |
 
 Files by type:
 
 | Type | New project | Template (kit repository) |
 |---|---|---|
-| Markdown pages (`.md`) | 40 | 44 |
+| Markdown pages (`.md`) | 41 | 45 |
 | Scripts (`wiki-system/scripts/`, including 4 hooks; the kit also has 3 in `scripts/`) | 14 | 17 |
 | Test script (`tests/`) | 0 | 1 |
 | Settings (`.json`) | 1 | 1 |
 | Settings (`.yaml`, `.yml`) | 1 | 2 |
 | Git and setup files (`.gitignore`, `.gitattributes`, `.env.example`) | 3 | 3 |
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
-| **Total** | **65** | **71** |
+| **Total** | **66** | **72** |
 
 All plain text: no images or large files. Counted for kit version 0.6.0; a project grows only
 with what you add.

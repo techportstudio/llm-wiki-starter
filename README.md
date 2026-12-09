@@ -24,12 +24,12 @@ routine, so the AI behaves like a teammate who keeps notes:
 | Problem without the kit | What the kit provides | Where |
 |---|---|---|
 | Each new chat forgets the project | Memory loaded at session start; handoff rewritten at the end | `wiki/handoff.md`, `wiki/tasks.md`, `wiki/log.md`, session hooks |
-| Switching AI tools or computers loses context | One rulebook every tool reads, plus plain-text memory in Git | `AGENTS.md` (Claude, Codex, Gemini) |
+| Switching AI tools or computers loses context | One entry file every tool reads (`AGENTS.md`, leading to the memory guide and the project guide), plus plain-text memory in Git | `AGENTS.md` (Claude, Codex, Gemini) |
 | AI answers can't be traced back to a source | Sources numbered and summarized; claims link to them | `raw/`, `wiki/sources.md`, `wiki/sources/` |
 | Knowledge piles up as loose notes | A wiki the AI maintains, with an index and topic pages | `wiki/index.md`, `wiki/topics/` |
 | Decisions and lessons are forgotten | Dedicated pages, written while you work. The AI shows a detailed draft (decision, scope, what it applies to and what it doesn't, your words) and records it only after you confirm, so a one-off remark never becomes a project-wide rule | `wiki/decisions.md`, `wiki/lessons.md` |
 | Keys or private files leak | Git-ignored secrets, a pre-commit scan (installed automatically with `new-project --git`, with a reminder if it's missing), a private raw folder | `.gitignore`, `wiki-system/scripts/setup-security`, `raw/private/` |
-| The AI deletes, deploys, spends, commits or pushes without asking | Hard-stop rules and protected files | `AGENTS.md`, `rules/` |
+| The AI deletes, deploys, spends, commits or pushes without asking | Hard-stop rules and protected files | `wiki-system/`, `rules/` |
 | Unknown or unreviewed skills run in your tools | Only your own and reviewed skills are loaded, in Claude Code, Codex and Gemini | `skills/`, `wiki-system/scripts/sync-skills` |
 | Lessons stay stuck in one project | Lessons that could help elsewhere are marked `shareable: yes` in plain Markdown. The project never sends anything; a tool of your choice can read them from outside, read-only | `wiki/lessons.md` |
 | Every project starts differently | One command creates the same setup every time | `scripts/new-project` |
@@ -217,8 +217,8 @@ For a project that already exists (its own code, structure and history), from th
 scripts/adopt-project ../my-app --owner "Your Name"          # preview: what would be added
 scripts/adopt-project ../my-app --owner "Your Name" --apply  # do it, after you agree
 ```
-- **Your files stay as they are.** Only new files are added: `AGENTS.md`, `config.yaml`,
-  `wiki-system/`, `wiki/`, `rules/`, `raw/`, `skills/`. Nothing is changed, moved,
+- **Your files stay as they are.** Only new files are added: `AGENTS.md`, `PROJECT.md`,
+  `config.yaml`, `wiki-system/`, `wiki/`, `rules/`, `raw/`, `skills/`. Nothing is changed, moved,
   overwritten or deleted. The code stays where it is (no `src/`). `README.md` and
   `.gitattributes` are not touched. `.gitignore` gets one marked block of security lines only.
 - **All or nothing.** If the project already has `wiki-system/`, `wiki/`, `raw/`, `rules/`,

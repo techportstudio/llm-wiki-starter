@@ -315,6 +315,13 @@ def full():
             errors.append(f"AGENTS.md has {n} lines (limit {MAX_RULES}). Propose a trim.")
     else:
         errors.append("AGENTS.md is missing.")
+    wk = ROOT / "wiki-system" / "WIKI.md"
+    if not wk.exists():
+        errors.append("wiki-system/WIKI.md is missing (the memory guide); run upgrade-project from the kit.")
+    elif len(wk.read_text().splitlines()) > MAX_RULES:
+        errors.append(f"wiki-system/WIKI.md is over {MAX_RULES} lines (a kit file; report it to the kit).")
+    if not (ROOT / "PROJECT.md").exists():
+        warns.append("PROJECT.md is missing (the project guide that AGENTS.md points to).")
 
     page_no_by = []
 

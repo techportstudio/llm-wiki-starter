@@ -56,6 +56,7 @@ README (`scripts/upgrade-project`).
   conflicts; `AGENTS.md` records the code folders it found.
 - `sync-skills` loads the wiki system's skills from `wiki-system/skills/` plus the project's
   approved `skills/`. `config.yaml` stays in place with the same fields.
+- Lint checks that `wiki-system/WIKI.md` and `PROJECT.md` exist (and the memory guide stays under the line limit).
 - Smoke tests: new layout (short `AGENTS.md`, no project text in `wiki-system/`, hook blocks
   edits to `wiki-system/`), an upgrade from v0.5.2 that keeps the project's lines, moves the
   hooks and passes the commit guard, and adopting with a project's own `scripts/` folder.

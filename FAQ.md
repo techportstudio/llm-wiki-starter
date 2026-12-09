@@ -39,6 +39,9 @@ tells you your options. See "Bringing in a project started without the kit" in t
 Run `git pull` in the kit. Then run `scripts/upgrade-project ../my-project` to see a preview,
 and add `--apply` to do it. Your edited files are kept. The new version is saved as `.kit-new`.
 Files the kit no longer ships are removed only if you never edited them (backed up first).
+Since 0.6.0 only `wiki-system/` and the memory templates follow the kit; your own files
+(`AGENTS.md`, `PROJECT.md`, `rules/`, ...) are never touched. Moving a project to 0.6.0 keeps
+every line you added, at the end of the new file, for you to place.
 
 **…continue tomorrow, in another tool or on another computer?**
 Ask the AI to update the handoff, then commit and push. Next time, open or clone the project.
