@@ -64,7 +64,7 @@ else info "not a Git repository; pre-commit hook not applicable"; fi
 echo "4. Agent hooks"
 if [ -f .claude/settings.json ] && grep -q protect-paths .claude/settings.json; then
   info ".claude/settings.json runs protect-paths (on by default); test it once before marking enforced"
-else info "no agent path-protection hook configured (see examples/README.md)"; fi
+else info "no agent path-protection hook configured (.claude/settings.json should run protect-paths; copy it from the kit)"; fi
 info "lnk approval hooks: not provided by this kit"
 
 echo

@@ -44,7 +44,7 @@ SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|
                     r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
 RESERVED_DIRS = ("wiki-system", "wiki", "raw", "rules", "skills")
 RESERVED_FILES = ("config.yaml", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json")
-OPTIONAL = {"engines/README.md", "providers/README.md", "examples/README.md", ".env.example"}
+OPTIONAL = {"providers/README.md", ".env.example"}
 BRANCH = "kit-adopt"
 ADDED_LIST = ".kit-adopt-added.txt"
 GI_MARK = "# llm-wiki-starter: security lines (added by adopt-project)"

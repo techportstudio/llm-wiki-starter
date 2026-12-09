@@ -1,8 +1,28 @@
 # Changelog
 
 What changed in each version of the kit. This file is for the kit itself and is not copied
-into projects. To bring a project up to date, see "Upgrading an existing project" in the
-README (`scripts/upgrade-project`).
+into projects. To bring a project up to date, run `scripts/upgrade-project` (`--help` explains it).
+
+## 0.6.3 (2026-12-10)
+- Removed the empty `engines/` and `examples/` folders from new projects: nothing used them.
+  `providers/` (services stay off until approved), `output/` and `src/` stay. Existing
+  projects keep their copies.
+- `config.yaml`: `decisions_pending` removed (an old copy of the table in `wiki/status.md`,
+  already missing one decision; nothing read it). Upgrades remove it from older projects
+  (backup first). `paths`, `steps` and `source_id_prefix` are marked informational: no
+  script reads them.
+- `setup-security` no longer points to `examples/README.md` for the path-protection hook.
+- Path protection (Claude Code) blocked deleting any path containing `wiki/` or `raw/`,
+  also the project's own folders (`src/assets/raw/old.png`, `build/wiki/page.html`). It now
+  blocks only the project's root `wiki/` and `raw/` (relative, `./` or absolute paths).
+- `FAQ.md` removed, and the README cut to a short page: what the kit does, how it builds on
+  Karpathy's LLM wiki, why it matters, how to start. Details live in `STRUCTURE.md`,
+  `wiki-system/WIKI.md` and each script's `--help`. Neither file is copied into projects.
+- `STRUCTURE.md` rewritten: sizes of the kit and of a new project, every folder and file
+  with its purpose, and the workflows as diagrams, including how the AI finds an answer in
+  the project and why it searches that way.
+- `WIKI.md`: one tool at a time on the memory; commit before switching tools, pull before
+  starting, so log, handoff and tasks never conflict.
 
 ## 0.6.2 (2026-12-10)
 - **Memory rules and project rules never cover the same thing.** `wiki-system/` governs only

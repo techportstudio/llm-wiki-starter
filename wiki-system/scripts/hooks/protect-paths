@@ -7,12 +7,14 @@ stdin; exit code 2 blocks the call and shows the message to the agent. Blocks:
   - edits of wiki pages that remove an entry: a decision (## D-0001), lesson (## L-0001),
     task (T-001), source row (| SRC-0001) or log heading (## [YYYY-MM-DD] ...);
   - shell commands that skip or override the commit guard (--no-verify,
-    WIKI_GUARD_OWNER_OK) or delete files in wiki/ or raw/ (rm, git rm).
+    WIKI_GUARD_OWNER_OK) or delete the project's own wiki/ or raw/ (rm, git rm); a folder
+    named raw/ or wiki/ inside the code (src/assets/raw/) is the project's and stays free.
 Other tools (Codex, Gemini) have no such hook; the pre-commit guard covers them at commit.
 """
 import json
 import os
 import re
+import shlex
 import sys
 
 PROTECTED = ("wiki-system/", "rules/", "skills/", "raw/")
@@ -25,6 +27,32 @@ def keys(text):
     for pat in KEYS:
         out.update(m.group(1) for m in pat.finditer(text or ""))
     return out
+
+
+def deletes_memory(cmd, cwd, root):
+    """True if an rm / git rm targets the project's own wiki/ or raw/ (not src/assets/raw/)."""
+    for part in re.split(r"[;&|\n]+", cmd):
+        try:
+            words = shlex.split(part)
+        except ValueError:
+            words = part.split()
+        while words and (words[0] == "sudo" or re.match(r"^\w+=", words[0])):
+            words = words[1:]
+        if words[:2] == ["git", "rm"]:
+            args = words[2:]
+        elif words[:1] == ["rm"]:
+            args = words[1:]
+        else:
+            continue
+        for a in args:
+            if a.startswith("-"):
+                continue
+            a = a.replace("${CLAUDE_PROJECT_DIR}", root).replace("$CLAUDE_PROJECT_DIR", root)
+            full = os.path.normpath(os.path.join(cwd, os.path.expanduser(a)))
+            rel = os.path.relpath(full, root).replace(os.sep, "/")
+            if rel in ("wiki", "raw", ".") or rel.startswith(("wiki/", "raw/")):
+                return True
+    return False
 
 
 def block(msg):
@@ -47,7 +75,7 @@ if tool == "Bash":
         block("skipping git hooks (--no-verify) is not allowed. Ask the owner.")
     if "WIKI_GUARD_OWNER_OK" in cmd:
         block("WIKI_GUARD_OWNER_OK is for the owner only. Ask the owner to run the commit.")
-    if re.search(r"(^|[;&|]\s*)(sudo\s+)?(git\s+rm|rm)\b[^;&|]*(^|\s|/)(wiki|raw)/", cmd):
+    if deletes_memory(cmd, os.path.abspath(data.get("cwd") or root), root):
         block("deleting files in wiki/ or raw/ is not allowed. Ask the owner.")
     sys.exit(0)
 

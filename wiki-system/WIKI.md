@@ -83,7 +83,8 @@ Age alone does not make a page wrong; use source dates and newer evidence.
 Overwrite `wiki/handoff.md` when work is done or before switching tools: done, pending,
 flags, files touched. Append a `handoff` entry to `wiki/log.md` at session end. Track work
 items with `wiki-system/scripts/task add|done|list --by "<tool> (<model>)"`.
-`wiki-system/scripts/doctor` checks the setup.
+One tool at a time on the memory: commit (and push) before switching tools or computers,
+pull before starting, so log, handoff and tasks never conflict. `wiki-system/scripts/doctor` checks the setup.
 
 ## Decisions (ask first, confirm scope)
 A one-off instruction ("not white here") is not a decision. To record one, first show the

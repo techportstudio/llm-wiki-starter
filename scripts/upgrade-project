@@ -49,7 +49,7 @@ PROJECT_OWNED = ("AGENTS.md", "PROJECT.md", "CLAUDE.md", "GEMINI.md", "README.md
                  "engines/README.md", "providers/README.md", "examples/README.md")
 SPLIT_FILES = ("AGENTS.md", "rules/owner-rules.md", "rules/style.md")   # mixed before 0.6.0
 ADOPTED_OWN = ("README.md", ".gitignore", ".gitattributes")   # never touched in adopted projects
-RETIRED_CONFIG = ("central_inbox",)   # top-level config.yaml sections the kit no longer uses
+RETIRED_CONFIG = ("central_inbox", "decisions_pending")   # pending decisions live in wiki/status.md   # top-level config.yaml sections the kit no longer uses
 SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|dsa|ecdsa|ed25519).*|"
                     r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
 

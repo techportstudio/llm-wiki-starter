@@ -73,6 +73,10 @@ printf '{"tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m x
 printf '{"tool_name":"Bash","tool_input":{"command":"WIKI_GUARD_OWNER_OK=1 git commit -m x"}}' | hook && fail "owner override not blocked for the agent" || true
 printf '{"tool_name":"Bash","tool_input":{"command":"rm -f wiki/lessons.md"}}' | hook && fail "rm in wiki/ not blocked" || true
 printf '{"tool_name":"Bash","tool_input":{"command":"ls wiki/ && git status"}}' | hook || fail "harmless command blocked"
+printf '{"tool_name":"Bash","tool_input":{"command":"cd /tmp && rm -rf ./raw/old.pdf"}}' | hook && fail "rm ./raw/ not blocked" || true
+printf '{"tool_name":"Bash","tool_input":{"command":"git rm -q \\"wiki/topics/x.md\\""}}' | hook && fail "git rm in wiki/ not blocked" || true
+printf '{"tool_name":"Bash","tool_input":{"command":"rm -rf src/assets/raw/old.png build/wiki/page.html node_modules/.cache/raw/x"}}' | hook || fail "rm of the project's own raw/ or wiki/ folders blocked"
+printf '{"tool_name":"Bash","tool_input":{"command":"rm -rf dist && echo wiki/ raw/"}}' | hook || fail "rm next to a wiki/ mention blocked"
 
 step "who wrote it (provenance)"
 $PY wiki-system/scripts/task add "provenance task" --by "Codex (gpt-5)" >/dev/null

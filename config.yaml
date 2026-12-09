@@ -5,8 +5,10 @@ project:
   type: "{{PROJECT_TYPE}}"
   owner: "{{OWNER_NAME}}"
   created: "{{CREATED_DATE}}"
-  kit_version: "0.6.2"
+  kit_version: "0.6.3"
 
+# Informational: scripts do not read 'paths', 'steps' or 'source_id_prefix'; they describe
+# the layout and workflow. Changing them changes nothing.
 paths:
   rulebook: AGENTS.md
   wiki: wiki
@@ -41,10 +43,3 @@ providers: {}
 #  example_llm:
 #    enabled: false
 #    env_key: EXAMPLE_API_KEY
-
-decisions_pending:  # see wiki/status.md
-  - scope
-  - privacy_of_raw
-  - retention
-  - integrations
-  - conventions
