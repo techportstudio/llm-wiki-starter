@@ -1,6 +1,6 @@
 # Plan: bring an existing project to the starter kit (`adopt-project`)
 
-- Status: proposed, 2026-12-09; owner decisions recorded at the end. Nothing is built yet.
+- Status: built in kit 0.5.2 (2026-12-09), owner decisions recorded at the end.
 - By: Claude Code (Opus 5.5), 2026-12-09
 - Where: kit-only (`.kit/` is never copied into projects).
 - Marks: **checked** = read in the kit's code on this date; **not tested** = the reasoning still
@@ -76,8 +76,9 @@ decision entry (scope: whole project). That is where the project's real layout i
 1. Placeholders are filled (name, type, owner, date). `kit_version` = the current kit.
 2. `wiki/log.md` gets `## [date] setup | Project adopted into starter kit | scripts/adopt-project`.
 3. `wiki/status.md` lists the open items: code location, hooks, `.gitignore`, first wiki notes.
-4. `scripts/lint` and `scripts/doctor` run. If either fails, the command says "not finished".
-   The project counts as a kit project only when both pass.
+4. `scripts/lint` and `scripts/doctor` run. If lint fails, the command says "not finished".
+   The project counts as a kit project only when lint passes. Doctor's warnings are shown
+   (for example the pre-commit check not installed yet).
 5. The owner runs the project's own tests or build on the branch. If anything differs from
    before, the branch is not merged.
 6. First notes: the AI reads the project's README and docs and writes summaries to
@@ -86,7 +87,12 @@ decision entry (scope: whole project). That is where the project's real layout i
 
 ## Later upgrades
 
-checked, **not tested**: `upgrade-project` only works on kit paths. A file the project owns at
+Built: `config.yaml` records `adopted:`; `upgrade-project` then never adds, replaces or removes
+`README.md`, `.gitignore` or `.gitattributes` (adding `.gitattributes` later would change line
+endings everywhere).
+
+checked; tested at the same kit version ("Already up to date"); an upgrade to a newer kit is
+not tested yet (needs the next kit version). `upgrade-project` only works on kit paths. A file the project owns at
 a kit path is never replaced (it gets `.kit-new`). A file is removed only when it is identical
 to the kit's old copy. Memory pages are never replaced. So an adopted project upgrades like any
 other. A test must confirm this before the command is called done.

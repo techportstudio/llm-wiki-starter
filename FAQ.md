@@ -28,8 +28,10 @@ automatically. For any other project, Claude Code reminds you, and
 `scripts/setup-security --install-pre-commit` turns it on.
 
 **…use the kit on a project I started without it?**
-There is no import command. Create a kit project with `scripts/new-project`, move your code
-into its `src/` folder, put briefs and notes in `raw/`, and ask the AI to ingest them.
+Run `scripts/adopt-project ../my-app` from the kit. It shows a preview first, then adds the
+kit's files (with git: on a new branch). Your code, structure and history stay as they are.
+If a reserved name such as `config.yaml` or `rules/` is already taken, it writes nothing and
+tells you your options. See "Bringing in a project started without the kit" in the README.
 
 **…upgrade a project made with an older kit?**
 Run `git pull` in the kit. Then run `scripts/upgrade-project ../my-project` to see a preview,

@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.5.1)
+# LLM Wiki Starter Kit (v0.5.2)
 
 Questions? See the [FAQ](FAQ.md). Every folder and file explained: [STRUCTURE.md](STRUCTURE.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -126,6 +126,7 @@ never copied, and the project does not get `scripts/new-project` itself.
 |---|---|---|
 | `new-project` | Copies the kit, fills placeholders, syncs skills | Only the new folder |
 | `upgrade-project` | Kit only: brings an existing project up to this kit version; edited files are never overwritten | Only with `--apply` |
+| `adopt-project` | Kit only: gives a project started without the kit the kit's memory and rules; its own files are never changed | Only with `--apply` |
 | `setup-security` | Tests ignore rules, scans for key patterns, reports controls | Only with `--install-pre-commit` |
 | `lint` | Wiki health report, including the format of decisions, lessons, tasks, log, catalog, sources and proposals | Only `--archive-log --apply` |
 | `build-index` | Rebuilds page lists in `wiki/index.md` | Only with `--apply` |
@@ -181,6 +182,27 @@ newer kit is available, and reminds you about `.kit-new` files still to merge
 A kit without its Git history (downloaded as a ZIP, or a repo made with GitHub's "Use this
 template" button) can't tell edited files from unedited ones, so every file that differs is
 kept as `.kit-new` instead of replaced. Clone the kit with `git clone` to avoid that.
+
+## Bringing in a project started without the kit
+For a project that already exists (its own code, structure and history), from the kit folder:
+```bash
+scripts/adopt-project ../my-app --owner "Your Name"          # preview: what would be added
+scripts/adopt-project ../my-app --owner "Your Name" --apply  # do it, after you agree
+```
+- **Your files stay as they are.** Only new files are added: `AGENTS.md`, `config.yaml`,
+  `wiki/`, `rules/`, `raw/`, `prompts/`, `skills/` and the scripts. Nothing is changed, moved,
+  overwritten or deleted. The code stays where it is (no `src/`). `README.md` and
+  `.gitattributes` are not touched. `.gitignore` gets one marked block of security lines only.
+- **All or nothing.** If the project already has `wiki/`, `raw/`, `rules/`, `skills/`,
+  `config.yaml`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/settings.json`, or a file
+  with the name of a kit script, nothing is written. You get the list and your options.
+- **Easy to undo.** With git, uncommitted changes are refused and everything is one commit on
+  a new branch, `kit-adopt`; delete the branch to undo. Without git, the added files are
+  listed in `.kit-adopt-added.txt`. The commit checks need git, so `git init` first if you can.
+- **Afterwards** `wiki/status.md` lists what to confirm (where the code lives, git hooks),
+  `scripts/lint` runs, and you run the project's own tests or build before merging the branch.
+  `config.yaml` records `adopted:`, so later upgrades also leave `README.md`, `.gitignore` and
+  `.gitattributes` alone. Start with your least risky project.
 
 ## Skills in every AI tool
 Put skills in `skills/own/<name>/SKILL.md` (your own) or `skills/github/<name>/SKILL.md`

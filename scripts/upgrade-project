@@ -15,7 +15,8 @@ How each kit file is handled (placeholders filled with the project's own name, t
   - already up to date                -> left alone
   - removed from the kit, unedited    -> removed (backed up first)
   - removed from the kit, edited      -> kept; listed for you to delete or keep
-Never touched: src/, raw/, output/, your wiki content you edited, .env files, .git.
+Never touched: src/, raw/, output/, your wiki content you edited, .env files, .git, and in
+projects brought in with adopt-project also README.md, .gitignore and .gitattributes.
 Retired config.yaml sections (RETIRED_CONFIG) are removed. Every replaced or removed file,
 and config.yaml when a section is removed, is first copied to .kit-backup/<date>/. Afterwards config.yaml gets the
 new kit_version, skills are re-synced, and wiki/log.md records the upgrade.
@@ -34,7 +35,9 @@ from pathlib import Path
 KIT = Path(__file__).resolve().parent.parent
 TODAY = dt.date.today().isoformat()
 SKIP_DIRS = {".git", ".kit", ".github", "tests", "node_modules", "__pycache__", "src", "output"}
-SKIP_FILES = {"README.md", "CHANGELOG.md", "FAQ.md", "STRUCTURE.md", "scripts/new-project", "scripts/upgrade-project"}
+SKIP_FILES = {"README.md", "CHANGELOG.md", "FAQ.md", "STRUCTURE.md", "scripts/new-project", "scripts/upgrade-project",
+              "scripts/adopt-project"}
+ADOPTED_OWN = ("README.md", ".gitignore", ".gitattributes")   # never touched in adopted projects
 RETIRED_CONFIG = ("central_inbox",)   # top-level config.yaml sections the kit no longer uses
 SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|dsa|ecdsa|ed25519).*|"
                     r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
@@ -199,6 +202,9 @@ def main(args):
 
     plan = {"add": [], "replace": [], "kit-new": [], "same": [], "remove": [], "keep": []}
     current = kit_files()
+    if re.search(r'(?m)^\s*adopted:\s*"\d', cfg):   # brought in with adopt-project: these stay the project's
+        for rel in ADOPTED_OWN:
+            current.pop(rel, None)
     for rel, src in sorted(current.items()):
         if rel == "config.yaml":
             continue   # handled separately: only kit_version changes
@@ -221,6 +227,8 @@ def main(args):
             plan["kit-new"].append((rel, new_data))
 
     for rel in removed_files(commit, current):
+        if rel in ADOPTED_OWN and re.search(r'(?m)^\s*adopted:\s*"\d', cfg):
+            continue
         target = dest / rel
         if not target.is_file():
             continue

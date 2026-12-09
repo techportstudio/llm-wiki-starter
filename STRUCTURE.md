@@ -18,7 +18,7 @@ Files by type:
 | Placeholders that keep empty folders and mark skill copies (`.gitkeep`, `.from-kit`) | 6 | 3 |
 | **Total** | **62** | **65** |
 
-All plain text: no images or large files. Counted for kit version 0.5.1; a project grows only
+All plain text: no images or large files. Counted for kit version 0.5.2; a project grows only
 with what you add.
 
 Every folder and file in a project created with `scripts/new-project`, and what each one is
@@ -220,6 +220,8 @@ project-name/
 |---|---|
 | `scripts/new-project` | Creates a new project |
 | `scripts/upgrade-project` | Brings an existing project up to the current kit version |
+| `scripts/adopt-project` | Gives a project started without the kit the kit's files, without changing its own |
+| `.kit/plans/` | Design plans for kit changes |
 | `.kit/README.project.md` | The template for each project's own `README.md` |
 | `tests/smoke.sh` | Smoke test: creates a project and runs every script |
 | `.github/workflows/test.yml` | Runs the smoke test on GitHub (Linux, macOS, Windows) for every change |
