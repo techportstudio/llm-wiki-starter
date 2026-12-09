@@ -1,9 +1,16 @@
-# PROJECT.md: how {{PROJECT_NAME}} works
+---
+title: Overview
+type: overview
+summary: The whole project at a glance: what it is, stack, where things live, how to run it
+updated: {{CREATED_DATE}}
+created_by: scripts/new-project
+updated_by: scripts/new-project
+---
+# Overview: {{PROJECT_NAME}}
 
-The project's own guide: what it is, how it is built, where everything lives. It belongs to
-the project (the kit creates it once and never changes it). Keep it current: when the
-structure changes, the AI proposes an update here and the owner approves it.
-How the memory works is not here; that is `wiki-system/WIKI.md`.
+The project at a glance, the wiki's overview page. Read it right after `wiki/index.md`.
+Keep it a short map (under 80 lines): when the structure changes, update this page and add a
+`Changed:` line; details, reasons and history go in topic pages and `decisions.md`, linked here.
 
 ## What this project is
 - Type: {{PROJECT_TYPE}} | Owner: {{OWNER_NAME}} | Started: {{CREATED_DATE}}
@@ -11,7 +18,7 @@ How the memory works is not here; that is `wiki-system/WIKI.md`.
 
 ## Stack and architecture
 - Framework, language, main libraries: (to add)
-- How the parts fit together: (to add, or link to a decision in `wiki/decisions.md`)
+- How the parts fit together: (to add, or link a decision in [decisions](decisions.md))
 
 ## Where things live
 | What | Where |
@@ -27,8 +34,8 @@ How the memory works is not here; that is `wiki-system/WIKI.md`.
 
 ## How to work on it
 - Install, run, test, build: (to add the commands)
-- Conventions: see `rules/style.md`. Approvals: see `rules/owner-rules.md` and `rules/security.md`.
+- Conventions: `rules/style.md`. Approvals: `rules/owner-rules.md`, `rules/security.md`.
 - Deploy: (to add; only the build output goes public, never `wiki/`, `raw/`, `rules/`)
 
-## Short facts every agent should know
-- (to add)
+## Changes
+- (one line per change: Changed: <tool> (<model>), YYYY-MM-DD, <what>)

@@ -1,6 +1,6 @@
 ---
 title:
-type: concept   # entity | concept | comparison | overview | synthesis
+type: concept   # entity | concept | comparison | synthesis
 summary: <one line for the index>
 updated:
 created_by: <tool> (<model>)

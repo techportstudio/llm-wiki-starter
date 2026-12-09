@@ -137,6 +137,9 @@ now: add starter files only where missing?).
   a new project-owned `PROJECT.md` (what the project is, stack, architecture, where code,
   images and files live, how to run it). `CLAUDE.md` and `GEMINI.md` import all three.
 
+- 0.6.1 (owner, 2026-12-10): `PROJECT.md` became `wiki/overview.md`, the overview page of the
+  LLM wiki pattern, to keep one map instead of two.
+
 ## Owner decisions (2026-12-10)
 
 1. Folder name: `wiki-system/`.

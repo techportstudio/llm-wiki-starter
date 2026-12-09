@@ -25,7 +25,7 @@ cmp -s .git/hooks/pre-commit wiki-system/scripts/hooks/pre-commit || fail "pre-c
 grep -q 'wiki-system/WIKI.md' AGENTS.md && [ "$(wc -l < AGENTS.md)" -lt 50 ] || fail "AGENTS.md is not the short project file"
 grep -qi 'smoke' wiki-system/WIKI.md wiki-system/*.md && fail "project text in the kit folder" || true
 [ -f rules/security.md ] && [ -f wiki-system/safety.md ] || fail "security split missing"
-grep -q '^@PROJECT.md' CLAUDE.md && grep -q '^@wiki-system/WIKI.md' GEMINI.md && grep -q 'web-app' PROJECT.md || fail "PROJECT.md guide or imports missing"
+grep -q '^@wiki/overview.md' CLAUDE.md && grep -q '^@wiki-system/WIKI.md' GEMINI.md && grep -q 'web-app' wiki/overview.md && [ ! -e PROJECT.md ] || fail "overview page or imports missing"
 
 step "lint, index, digest, search, doctor"
 out="$($PY wiki-system/scripts/lint)"; grep -q ' 0 error(s), 0 warning(s)' <<<"$out" || fail "lint on a new project: $out"
@@ -207,7 +207,7 @@ after="$( cd "$A" && for f in package.json lib/a.js scripts/build README.md; do 
 [ ! -e "$A/.gitattributes" ] && [ ! -e "$A/src" ] || fail "adopt added .gitattributes or src/"
 grep -q '^build/$' "$A/.gitignore" && grep -q 'adopt-project' "$A/.gitignore" && ! grep -q '^dist/$' "$A/.gitignore" || fail "adopt .gitignore block"
 grep -q 'adopted: "' "$A/config.yaml" && grep -q 'kit_version' "$A/config.yaml" || fail "adopt config.yaml"
-grep -q '| Code | .*`lib/`.*adopted' "$A/PROJECT.md" || fail "adopt did not record the code folders in PROJECT.md"
+grep -q '| Code | .*`lib/`.*adopted' "$A/wiki/overview.md" || fail "adopt did not record the code folders in the overview"
 grep -q '| Project adopted into starter kit | scripts/adopt-project' "$A/wiki/log.md" || fail "adopt not logged"
 out="$($PY "$A/wiki-system/scripts/lint")"; grep -q ' 0 error(s)' <<<"$out" || fail "lint on adopted project: $out"
 out="$($PY scripts/adopt-project "$A" 2>&1)" && fail "adopting twice allowed" || true
@@ -216,7 +216,7 @@ out="$($PY scripts/upgrade-project "$A")"; grep -q 'Already up to date' <<<"$out
 grep -q 'README.md' <<<"$out" && fail "upgrade touches an adopted project's README" || true
 
 step "adopt-project stops on reserved paths and writes nothing"
-for taken in config.yaml PROJECT.md CLAUDE.md raw/notes.txt rules/x.md .claude/settings.json wiki-system/WIKI.md; do
+for taken in config.yaml CLAUDE.md raw/notes.txt rules/x.md .claude/settings.json wiki-system/WIKI.md; do
   B="$TMP/taken"; rm -rf "$B"; mkdir -p "$B/$(dirname "$taken")"; echo own > "$B/$taken"
   out="$($PY scripts/adopt-project "$B" --apply)" && fail "adopt did not stop on $taken" || true
   grep -q 'Nothing was written' <<<"$out" || fail "adopt stop message for $taken: $out"

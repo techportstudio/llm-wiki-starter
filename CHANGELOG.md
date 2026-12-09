@@ -4,6 +4,18 @@ What changed in each version of the kit. This file is for the kit itself and is 
 into projects. To bring a project up to date, see "Upgrading an existing project" in the
 README (`scripts/upgrade-project`).
 
+## 0.6.1 (2026-12-10)
+- **`PROJECT.md` became `wiki/overview.md`**, the one overview page of Karpathy's pattern: the
+  project at a glance (what it is, stack, where code, images and files live, how to run and
+  deploy). One map instead of two, read right after `WIKI.md` and listed first in
+  `wiki/index.md`. It is memory: the AI keeps it current with `Changed:` lines, never deletes
+  it, and keeps it a short map (lint warns over 80 lines). `AGENTS.md`, `CLAUDE.md` and
+  `GEMINI.md` point to it; `adopt-project` writes the code folders it found there.
+- Review fixes: new-project's next steps, upgrade-project help, README, FAQ, project README and
+  STRUCTURE counts brought up to date; lint checks that `wiki-system/WIKI.md` and
+  `wiki/overview.md` exist. Projects made with 0.6.0 keep their `PROJECT.md` (the project's own
+  file; upgrades never touch it).
+
 ## 0.6.0 (2026-12-10)
 - **The wiki system and the project no longer share files.** Everything the wiki system needs
   (its rulebook, memory safety, wiki writing style, prompts, page templates, its
@@ -56,7 +68,6 @@ README (`scripts/upgrade-project`).
   conflicts; `AGENTS.md` records the code folders it found.
 - `sync-skills` loads the wiki system's skills from `wiki-system/skills/` plus the project's
   approved `skills/`. `config.yaml` stays in place with the same fields.
-- Lint checks that `wiki-system/WIKI.md` and `PROJECT.md` exist (and the memory guide stays under the line limit).
 - Smoke tests: new layout (short `AGENTS.md`, no project text in `wiki-system/`, hook blocks
   edits to `wiki-system/`), an upgrade from v0.5.2 that keeps the project's lines, moves the
   hooks and passes the commit guard, and adopting with a project's own `scripts/` folder.

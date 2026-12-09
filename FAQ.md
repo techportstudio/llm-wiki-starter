@@ -15,7 +15,7 @@ in `wiki-system/WIKI.md` (the schema), reached from `AGENTS.md`.
 
 **What is filled in at the start?**
 `wiki-system/` (the wiki system's rules, scripts and its ingest skill) and the project's own
-starters: a short `AGENTS.md`, `PROJECT.md`, `rules/`, `skills/`. The wiki pages start empty.
+starters: a short `AGENTS.md`, `rules/`, `skills/`, and an overview page `wiki/overview.md`. The wiki pages start empty.
 
 ## How do I…
 
@@ -40,7 +40,7 @@ Run `git pull` in the kit. Then run `scripts/upgrade-project ../my-project` to s
 and add `--apply` to do it. Your edited files are kept. The new version is saved as `.kit-new`.
 Files the kit no longer ships are removed only if you never edited them (backed up first).
 Since 0.6.0 only `wiki-system/` and the memory templates follow the kit; your own files
-(`AGENTS.md`, `PROJECT.md`, `rules/`, ...) are never touched. Moving a project to 0.6.0 keeps
+(`AGENTS.md`, `rules/`, ...) are never touched. Moving a project to 0.6.0 keeps
 every line you added, at the end of the new file, for you to place.
 
 **…continue tomorrow, in another tool or on another computer?**
@@ -78,7 +78,7 @@ Use Git Bash. If `python3` is not found, run `wiki-system/scripts/py scripts/<na
 The wiki system itself: its rulebook (`WIKI.md`), memory safety, prompts, templates, its own
 skill and its scripts. It is the same in every project and only a kit upgrade changes it; AI
 tools are blocked from editing it, and nothing about your project goes there. Your project's
-own guide goes in `PROJECT.md` (stack, architecture, where code, images and files live, how
+overview is `wiki/overview.md` (stack, architecture, where code, images and files live, how
 to run it); its rules, style and skills go in `rules/` and `skills/`. The wiki system governs only the memory (`wiki/`, `raw/`) and never overrides
 them; only its memory safety rules (no deleting memory, no secrets in memory) always apply.
 
@@ -98,7 +98,7 @@ loads in Claude Code, Codex and Gemini. Your own skills go in `skills/own/<name>
 
 **A client's brief, brand guide or images?**
 Things to read go in `raw/` (private ones in `raw/private/`). Files the site uses, such as a
-logo or photos, go where `PROJECT.md` says (`src/assets/` by default).
+logo or photos, go where `wiki/overview.md` says (`src/assets/` by default).
 
 **Is a source the same as a skill?**
 No. A source is information about this project. A skill is a method you can reuse anywhere.
@@ -120,8 +120,8 @@ It says "I'm guessing" instead of stating a guess as fact, and keeps working.
 No. It becomes a decision only after you confirm it and its scope.
 
 **How does it find things?**
-It reads `AGENTS.md`, its two guides (`wiki-system/WIKI.md` for the memory, `PROJECT.md` for
-the project), the handoff, the tasks and `wiki/index.md`,
+It reads `AGENTS.md`, `wiki-system/WIKI.md` (how the memory works), `wiki/overview.md` (the
+project at a glance), the handoff, the tasks and `wiki/index.md`,
 then only the pages it needs.
 
 **Can something get lost?**

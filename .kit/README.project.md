@@ -2,8 +2,8 @@
 
 A project workspace built on the LLM wiki pattern: raw sources in `raw/` are
 compiled by an AI agent into an interlinked Markdown wiki in `wiki/`, governed by
-the wiki system's rules in `wiki-system/WIKI.md`. The project's own guide is `PROJECT.md`, its
-rules are in `rules/` and `skills/`; `wiki-system/` holds kit files only and is never edited here.
+the wiki system's rules in `wiki-system/WIKI.md`. The project at a glance is
+`wiki/overview.md`; its own rules are in `rules/` and `skills/`; `wiki-system/` holds kit files only and is never edited here.
 
 - Agents: start with `AGENTS.md` (Claude Code and Gemini CLI read their pointer files).
 - Owner: check `wiki/status.md` for pending decisions and `rules/controls.md` for
@@ -24,7 +24,7 @@ rules are in `rules/` and `skills/`; `wiki-system/` holds kit files only and is 
 | Your VPS, outside the web folder | The whole project, if you want it there | Only you |
 | The live website | Only `src/`, or its build folder such as `src/dist` | Everyone |
 
-Why: `wiki/`, `raw/`, `rules/`, `wiki-system/`, `AGENTS.md`, `PROJECT.md` and `.git/` hold your notes, decisions,
+Why: `wiki/`, `raw/`, `rules/`, `wiki-system/`, `AGENTS.md` and `.git/` hold your notes, decisions,
 sources and history. They are for you and your AI agents, not for visitors. If the
 web server or host publishes the whole project, anyone can open
 `yoursite.com/wiki/status.md` or download your history from `yoursite.com/.git/`.

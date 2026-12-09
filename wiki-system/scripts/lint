@@ -19,7 +19,7 @@ TODAY = dt.date.today()
 DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 SKIP_DIRS = {"_templates", "archive"}
-PAGE_TYPES = ("entity", "concept", "comparison", "overview", "synthesis")
+PAGE_TYPES = ("entity", "concept", "comparison", "overview", "synthesis")   # overview: wiki/overview.md
 
 
 def cfg(key, default):
@@ -320,8 +320,11 @@ def full():
         errors.append("wiki-system/WIKI.md is missing (the memory guide); run upgrade-project from the kit.")
     elif len(wk.read_text().splitlines()) > MAX_RULES:
         errors.append(f"wiki-system/WIKI.md is over {MAX_RULES} lines (a kit file; report it to the kit).")
-    if not (ROOT / "PROJECT.md").exists():
-        warns.append("PROJECT.md is missing (the project guide that AGENTS.md points to).")
+    ov = WIKI / "overview.md"
+    if not ov.exists():
+        warns.append("wiki/overview.md is missing (the project overview that AGENTS.md points to).")
+    elif len(ov.read_text().splitlines()) > 80:
+        warns.append("wiki/overview.md is over 80 lines: keep it a short map; move details to topic pages.")
 
     page_no_by = []
 

@@ -17,7 +17,7 @@ How each kit file is handled (placeholders filled with the project's own name, t
   - removed from the kit, edited      -> kept; listed for you to delete or keep
 Never touched: src/, raw/, output/, your wiki content you edited, .env files, .git, and in
 projects brought in with adopt-project also README.md, .gitignore and .gitattributes.
-Since 0.6.0 the project's own files (AGENTS.md, PROJECT.md, CLAUDE.md, GEMINI.md, README.md,
+Since 0.6.0 the project's own files (AGENTS.md, PROJECT.md if a 0.6.0 project has it, CLAUDE.md, GEMINI.md, README.md,
 rules/, skills READMEs, .gitignore, .gitattributes, .env.example) are never touched either.
 Moving an older project to 0.6.0: kit files go into wiki-system/; AGENTS.md, rules/owner-rules.md
 and rules/style.md get the new versions with the project's own lines kept at the end (old file

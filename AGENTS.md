@@ -17,15 +17,15 @@ If you cannot open it, at least follow these memory rules:
 - Sign what you add: `By: <tool> (<model>), YYYY-MM-DD`. Never present a guess as fact.
 - At session end, overwrite `wiki/handoff.md` (done, pending, flags, files touched).
 
-## 2. The project: `PROJECT.md`
-What the project is and how it works: stack, architecture, where the code, images and other
+## 2. The project: `wiki/overview.md`
+The project at a glance: what it is, stack, architecture, where the code, images and other
 files live, how to run and build it. If you cannot open it: code is in `src/` unless told
 otherwise, and never move or restructure project files without the owner's yes.
 
 ## Scope
 The wiki system governs only the memory (`wiki/`, `raw/`). Everything else (architecture,
-code, design, style, workflow, git and release practice) follows the project's own guide and
-rules: `PROJECT.md`, `rules/` (owner-rules, security, style), `skills/`, active decisions in
+code, design, style, workflow, git and release practice) follows the project's own overview and
+rules: `wiki/overview.md`, `rules/` (owner-rules, security, style), `skills/`, active decisions in
 `wiki/decisions.md`. The wiki system never overrides them; its memory rules always apply. If a
 project rule conflicts with a memory rule, tell the owner before acting. `rules/` and
 `skills/` change only through a proposal in `wiki/proposals/` and the owner's yes.
