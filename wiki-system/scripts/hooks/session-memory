@@ -4,7 +4,9 @@
 Usage (wired in .claude/settings.json; reads the hook's JSON on stdin):
   session-memory start   SessionStart: prints project memory, which becomes session context
   session-memory stop    Stop: if files changed since wiki/handoff.md was last updated, asks
-                         the agent once to update it (at most every handoff_reminder_minutes)
+                         the agent once to update it (at most every handoff_reminder_minutes);
+                         after a long talk with no change saved (chat_review_after_messages),
+                         asks once per session to check the chat for decisions and requirements
   session-memory end     SessionEnd: if the handoff is out of date, leaves a note so the next
                          session updates it first
 
@@ -28,6 +30,7 @@ MISSING = STATE / "handoff-missing.txt"
 SKIP_DIRS = {".git", ".claude", "node_modules", "__pycache__", ".venv", "venv", "dist",
              "build", ".next", ".cache", ".obsidian", "tmp"}
 SKIP_FILES = {"wiki/handoff.md", "wiki/log.md"}
+SKIP_PREFIX = "wiki/"   # memory pages saved after the handoff (the session review) are not unrecorded work
 
 
 def read(p):
@@ -65,7 +68,7 @@ def changed_since(ref, limit=20000):
                 return out
             p = Path(dirpath) / f
             r = p.relative_to(ROOT).as_posix()
-            if r not in SKIP_FILES and mtime(p) > ref:
+            if r not in SKIP_FILES and not r.startswith(SKIP_PREFIX) and mtime(p) > ref:
                 out.append(r)
     return sorted(out)
 
@@ -151,9 +154,69 @@ def open_tasks():
     return re.findall(r"(?m)^- \[ \] (.+)$", read(WIKI / "tasks.md"))
 
 
+def no_comments(text):
+    return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+
+
+PLACEHOLDER = re.compile(r"\s*- \((owner to add|none yet|earlier chats)")
+
+
+def brief():
+    """The owner's goal and requirements (wiki/brief.md), or a note that it is still empty."""
+    text = no_comments(strip_front(read(WIKI / "brief.md")))
+    if not text:
+        return []
+    start = text.find("\n## ")
+    body = text[start + 1:] if start >= 0 else ""
+    lines = [l for l in body.splitlines() if l.strip() and not PLACEHOLDER.match(l)]
+    if not [l for l in lines if not l.startswith("## ")]:
+        return ["## Brief (wiki/brief.md) is empty",
+                "Ask the owner for the goal and requirements, or bring them in from an earlier chat, "
+                "handoff note or document (wiki-system/WIKI.md, Layout of the memory). Write only what the owner confirms."]
+    keep = [l for i, l in enumerate(lines)   # drop headings left with nothing under them
+            if not (l.startswith("## ") and (i + 1 == len(lines) or lines[i + 1].startswith("## ")))]
+    return ["## Brief (wiki/brief.md): the owner's goal and requirements", first_lines("\n".join(keep), 40)]
+
+
+def active_decisions():
+    """Titles of the decisions in force: '## D-0001 | title' blocks whose Status is active."""
+    out = []
+    for did, title, block in re.findall(r"(?ms)^## (D-\d+)\s*\|\s*([^\n]*)\n(.*?)(?=^## |\Z)",
+                                        no_comments(read(WIKI / "decisions.md"))):
+        st = re.search(r"Status:\s*([^|\n]+)", block)
+        if st and st.group(1).strip().lower().startswith("active"):
+            scope = re.search(r"(?m)^- Scope:\s*(.+)$", block)
+            applies = re.search(r"(?m)^- Applies to:\s*(.+)$", block)   # decisions written before kit 0.7.0
+            sc = scope.group(1).strip() if scope else ""
+            if applies and sc.lower() in ("specific", ""):
+                sc = f"specific: {applies.group(1).strip()}"
+            out.append(f"- {did} {title.strip()}" + (f" (scope: {sc})" if sc else ""))
+    return out
+
+
+def git_state():
+    """Branch and uncommitted files, from git itself: trust this over 'committed' notes in the handoff."""
+    if not (ROOT / ".git").exists():
+        return []
+    try:
+        r = subprocess.run(["git", "status", "--porcelain", "-b"], cwd=ROOT, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=5,
+                           stdin=subprocess.DEVNULL)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+    if r.returncode != 0:
+        return []
+    lines = r.stdout.splitlines()
+    head = lines[0][3:] if lines and lines[0].startswith("## ") else "unknown"
+    dirty = [l for l in lines[1:] if l.strip()]
+    return ["## Git state (from git, not from the handoff)",
+            f"- Branch: {head}",
+            f"- Uncommitted files: {len(dirty)}" + (" (memory pages on another branch may differ)" if dirty else "")]
+
+
 def start(data):
     STATE.mkdir(parents=True, exist_ok=True)
-    for old in list(STATE.glob("*.start")) + list(STATE.glob("*.reminded")):
+    for old in list(STATE.glob("*.start")) + list(STATE.glob("*.reminded")) + list(STATE.glob("*.chatcheck")):
         if time.time() - mtime(old) > 7 * 86400:   # left behind by sessions that crashed
             old.unlink()
     session_file(data, "start").write_text(str(time.time()))
@@ -166,7 +229,19 @@ def start(data):
         out += ["## Previous session ended without updating the handoff",
                 "Before new work, update wiki/handoff.md from these changes:",
                 first_lines(read(MISSING), 20), ""]
+    b = brief()
+    if b:
+        out += b + [""]
     out += ["## Last handoff (wiki/handoff.md)", first_lines(strip_front(read(HANDOFF)), 30), ""]
+    gs = git_state()
+    if gs:
+        out += gs + [""]
+    decisions = active_decisions()
+    out += [f"## Active decisions ({len(decisions)}, wiki/decisions.md): follow them within their scope"]
+    out += decisions[:25] or ["- (none recorded)"]
+    if len(decisions) > 25:
+        out.append(f"- (... {len(decisions) - 25} more in wiki/decisions.md)")
+    out.append("")
     tasks = open_tasks()
     out += [f"## Open tasks ({len(tasks)}, wiki/tasks.md)"]
     out += [f"- {t}" for t in tasks[:15]] or ["- (none)"]
@@ -206,6 +281,7 @@ def stop(data):
     began = float(read(session_file(data, "start")) or 0)
     changed = changed_since(max(mtime(HANDOFF), began))
     if not changed:
+        chat_check(data, began)
         return
     STATE.mkdir(parents=True, exist_ok=True)
     reminded.write_text(str(now))
@@ -213,8 +289,57 @@ def stop(data):
     print(json.dumps({"decision": "block", "reason": (
         f"Project memory: {len(changed)} file(s) changed since wiki/handoff.md was last updated "
         f"({shown}). Overwrite wiki/handoff.md now, in a few lines: date and model, task, done, "
-        "pending, flags and risks, files touched. Then finish your reply. "
-        "If nothing worth recording happened, leave it and finish.")}))
+        "pending, verified versus not yet tested, flags and risks, files touched. If the task is "
+        "finished (not in the middle of work), also review the session (wiki-system/WIKI.md, "
+        "Session review): if the owner decided something lasting, "
+        "a lesson was learned, or wiki/overview.md or wiki/brief.md is now wrong, list the draft "
+        "entries and fixes at the end of your reply and ask the owner one question to save them all. "
+        "Write them only after a yes. If nothing worth recording happened, leave it and finish.")}))
+
+
+def owner_messages(path):
+    """How many messages the owner typed in this session (Claude Code transcript, JSON lines)."""
+    n = 0
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if rec.get("type") != "user" or rec.get("isMeta"):
+                    continue
+                origin = rec.get("origin")
+                if isinstance(origin, dict) and origin.get("kind") not in (None, "human"):
+                    continue   # task notifications and other messages the owner did not type
+                content = (rec.get("message") or {}).get("content")
+                if isinstance(content, str) or (isinstance(content, list) and any(
+                        isinstance(c, dict) and c.get("type") == "text" for c in content)):
+                    n += 1
+    except (OSError, TypeError):
+        return 0
+    return n
+
+
+def chat_check(data, began):
+    """Once per session: a long talk with no file changed and nothing saved to the memory gets
+    one quiet check, because decisions and requirements are often settled in conversation."""
+    after = cfg_int("chat_review_after_messages", 8)
+    done = session_file(data, "chatcheck")
+    if after == 0 or not began or done.exists():
+        return
+    saved = [p for p in ("decisions.md", "lessons.md", "brief.md", "overview.md", "handoff.md")
+             if mtime(WIKI / p) > began]
+    if saved or owner_messages(data.get("transcript_path") or "") < after:
+        return
+    STATE.mkdir(parents=True, exist_ok=True)
+    done.write_text(str(time.time()))
+    print(json.dumps({"decision": "block", "reason": (
+        "Project memory: a long conversation and nothing saved to the memory yet. Quietly check "
+        "the chat: if the owner set a lasting decision, a requirement or a limit, or a lesson was "
+        "learned, list the drafts (wiki/decisions.md, wiki/brief.md, wiki/lessons.md) at the end "
+        "of your reply and ask the owner once to save them; write only after a yes. If there is "
+        "nothing, or the owner is still in the middle of something, finish without mentioning this.")}))
 
 
 def end(data):
@@ -225,7 +350,7 @@ def end(data):
         MISSING.write_text(f"Session ended {dt.datetime.now():%Y-%m-%d %H:%M}; files changed after "
                            "the last handoff update:\n" + "\n".join(f"- {c}" for c in changed[:20]) +
                            (f"\n- (... {len(changed) - 20} more)" if len(changed) > 20 else "") + "\n")
-    for suffix in ("start", "reminded"):
+    for suffix in ("start", "reminded", "chatcheck"):
         try:
             session_file(data, suffix).unlink()
         except OSError:
