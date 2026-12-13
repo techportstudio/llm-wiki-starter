@@ -3,40 +3,6 @@
 What changed in each version of the kit. This file is for the kit itself and is not copied
 into projects. To bring a project up to date, run `scripts/upgrade-project` (`--help` explains it).
 
-## 0.7.0 (2026-12-11)
-Real projects showed that the AI keeps the handoff current (the one step a hook enforces) and
-skips the rest: decisions and lessons ended up only in the log, which scrolls out of view,
-and requirements given in an earlier chat never reached the wiki. This version makes the
-memory that matters load at every start and gives it one moment to be saved.
-- **`wiki/brief.md`** (new): the owner's goal, requirements in their words, limits, out of
-  scope, and where they came from (an earlier chat, note or document). Loaded at every session
-  start; an empty brief tells the AI to ask the owner. Upgrades add it to existing projects.
-- **Session start loads more** (Claude Code hook): the brief, the `active` decisions with
-  their scope, and the git branch and uncommitted files, from git itself rather than the
-  handoff's own words. The reading order in `WIKI.md` and `AGENTS.md` says the same.
-- **Session review**: before the handoff, the AI lists draft decisions, lessons and overview
-  or brief fixes and asks the owner once to save them. The Stop hook and
-  `prompts/handoff.md` ask for it; the handoff also records verified versus not yet tested.
-- **Chat-only sessions**: decisions and requirements are often settled in conversation with
-  no file changed, so the handoff reminder never fired. After `chat_review_after_messages`
-  owner messages (new in `config.yaml`, default 8, 0 = off) with nothing saved to the memory,
-  the Stop hook asks once per session to check the chat; the AI stays silent if there is
-  nothing. Task notifications and tool results are not counted as owner messages.
-- **Shorter decisions**: five required lines (Date and Status, By, Decision, Scope, the owner's
-  words); `Applies to` merged into `Scope: specific: ...`; the rest optional. Lint follows.
-- **Log type `change`** for code or content built, fixed or tested; `decision` is kept for
-  recorded `D-` entries.
-- **Lint**: `shareable: never` is valid (keeps a lesson inside the project); `wiki/log.md` is
-  not held to the 150-line page limit (it is append-only; cleanup archives it); a topic page
-  without source links is flagged only for entity and concept pages, not comparisons or
-  syntheses.
-- `new-project` next steps start with the first session filling the brief.
-- Existing projects: `upgrade-project` adds `wiki/brief.md`; the new decisions, lessons,
-  log, handoff and index templates arrive as `.kit-new` next to the project's own pages.
-  Decisions in the old format (`Scope: specific` plus `Applies to:`) are still read.
-- The handoff hooks ignore memory pages saved after the handoff (the session review), so
-  saving decisions no longer reports a missing handoff.
-
 ## 0.6.3 (2026-12-10)
 - Removed the empty `engines/` and `examples/` folders from new projects: nothing used them.
   `providers/` (services stay off until approved), `output/` and `src/` stay. Existing

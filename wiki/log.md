@@ -5,7 +5,7 @@ updated: {{CREATED_DATE}}
 # Log
 
 Append-only. Newest entries at the bottom. Format:
-`## [YYYY-MM-DD] <ingest|query|lint|decision|change|handoff|setup> | <short title> | <tool> (<model>)`
+`## [YYYY-MM-DD] <ingest|query|lint|decision|handoff|setup> | <short title> | <tool> (<model>)`
 (scripts write their own name instead of a tool).
 Entries older than 30 days move to `archive/` via `wiki-system/scripts/cleanup --apply`.
 

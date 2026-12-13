@@ -33,14 +33,6 @@ cp wiki/lessons.md "$TMP/lessons.bak"
 printf '\n## L-0009 | Bad lesson\n- Date: 2026-12-09 | Tag: maybe\n- Lesson: x\n- shareable: perhaps\n' >> wiki/lessons.md
 out="$($PY wiki-system/scripts/lint)"; grep -q 'L-0009: missing Evidence' <<<"$out" && grep -q "shareable 'perhaps'" <<<"$out" || fail "lint entry checks: $out"
 mv "$TMP/lessons.bak" wiki/lessons.md
-cp wiki/lessons.md "$TMP/lessons.bak"; cp wiki/log.md "$TMP/log.bak"
-printf '\n## L-0010 | Kept inside\n- Date: 2026-12-11 | Evidence: x | Tag: VERIFIED\n- By: Tester (none), 2026-12-11\n- Lesson: y\n- shareable: never\n' >> wiki/lessons.md
-printf '\n## [2026-12-11] change | Built the menu | Tester (none)\n' >> wiki/log.md
-for i in $(seq 1 160); do echo "- line $i" >> wiki/log.md; done
-out="$($PY wiki-system/scripts/lint)"; grep -q 'L-0010' <<<"$out" && fail "lint: shareable never or the change type flagged: $out"
-grep -q 'wiki/log.md:.*lines (limit' <<<"$out" && fail "lint: long log reported as an error: $out"
-grep -q 'heading not in' <<<"$out" && fail "lint: change log type not accepted: $out"
-mv "$TMP/lessons.bak" wiki/lessons.md; mv "$TMP/log.bak" wiki/log.md
 mkdir -p wiki/topics && printf -- '---\ntitle: Stripe\ntype: entity\nsummary: Payment provider chosen for checkout\nupdated: 2026-12-10\nsources: [SRC-0001]\n---\n# Stripe\n' > wiki/topics/stripe.md
 out="$($PY wiki-system/scripts/build-index)"; grep -q '## Entities' <<<"$out" && grep -q 'Stripe](topics/stripe.md): Payment provider chosen for checkout (2026-12-10, 1 source(s))' <<<"$out" || fail "index catalog: $out"
 out="$($PY wiki-system/scripts/lint)"; grep -q 'catalog is out of date' <<<"$out" || fail "lint did not see a stale index: $out"
@@ -64,37 +56,10 @@ grep -q 'Monthly cleanup' wiki/log.md || fail "cleanup not logged"
 step "session-memory hooks"
 export CLAUDE_PROJECT_DIR="$(native "$TMP/p")"
 out="$(echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory start)"; grep -q '# Project memory: smoke' <<<"$out" || fail "start hook"
-grep -q 'Brief (wiki/brief.md) is empty' <<<"$out" && grep -q 'Active decisions (0' <<<"$out" && grep -q '^- Branch: ' <<<"$out" || fail "start hook: brief, decisions or git state missing: $out"
-cp wiki/decisions.md "$TMP/dec.bak"; cp wiki/brief.md "$TMP/brief.bak"
-printf '\n## D-0001 | Keep it private\n- Date: 2026-12-11 | Decided by: owner | Status: active\n- Scope: whole project\n\n## D-0002 | Old idea\n- Date: 2026-12-11 | Decided by: owner | Status: dropped (2026-12-11)\n\n## D-0003|Navy hero\n- Date: 2026-12-08 | Decided by: owner | Status: active\n- Scope: specific\n- Applies to: home page hero only\n' >> wiki/decisions.md
-sed -i.bak 's/^- (owner to add: what this project is for.*/Hands-free voice chat next to the terminals./' wiki/brief.md && rm -f wiki/brief.md.bak
-out="$(echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory start)"
-grep -q 'D-0001 Keep it private (scope: whole project)' <<<"$out" && ! grep -q 'D-0002' <<<"$out" || fail "start hook: active decisions wrong: $out"
-grep -q 'D-0003 Navy hero (scope: specific: home page hero only)' <<<"$out" || fail "start hook: old Applies to format not read: $out"
-grep -q 'Hands-free voice chat' <<<"$out" && ! grep -q 'is empty' <<<"$out" && ! grep -q 'none yet' <<<"$out" || fail "start hook: brief not shown: $out"
-mv "$TMP/dec.bak" wiki/decisions.md; mv "$TMP/brief.bak" wiki/brief.md
 mv .git/hooks/pre-commit "$TMP/pc.bak"
 out="$(echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory start)"; grep -q 'Secret check not installed' <<<"$out" || fail "no reminder for missing secret check"
 mv "$TMP/pc.bak" .git/hooks/pre-commit
 echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory stop >/dev/null
-step "session-memory: chat-only check"
-echo '{"session_id":"c"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
-for i in $(seq 1 9); do echo '{"type":"user","message":{"role":"user","content":"hello"}}'; done > "$TMP/chat.jsonl"
-echo '{"type":"user","message":{"content":[{"type":"tool_result","content":"x"}]}}' >> "$TMP/chat.jsonl"
-for i in $(seq 1 9); do echo '{"type":"user","origin":{"kind":"task-notification"},"message":{"content":"<task-notification>"}}'; done > "$TMP/notes.jsonl"
-tp="$(native "$TMP/chat.jsonl")"
-out="$(printf '{"session_id":"c","transcript_path":"%s"}' "$tp" | $PY wiki-system/scripts/hooks/session-memory stop)"
-grep -q 'a long conversation' <<<"$out" && grep -q '"block"' <<<"$out" || fail "chat-only check not asked: $out"
-out="$(printf '{"session_id":"c","transcript_path":"%s"}' "$tp" | $PY wiki-system/scripts/hooks/session-memory stop)"
-[ -z "$out" ] || fail "chat-only check asked twice: $out"
-head -3 "$TMP/chat.jsonl" > "$TMP/short.jsonl"
-echo '{"session_id":"d"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
-out="$(printf '{"session_id":"d","transcript_path":"%s"}' "$(native "$TMP/short.jsonl")" | $PY wiki-system/scripts/hooks/session-memory stop)"
-[ -z "$out" ] || fail "chat-only check on a short talk: $out"
-echo '{"session_id":"e"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
-out="$(printf '{"session_id":"e","transcript_path":"%s"}' "$(native "$TMP/notes.jsonl")" | $PY wiki-system/scripts/hooks/session-memory stop)"
-[ -z "$out" ] || fail "chat-only check counted notifications as owner messages: $out"
-echo '{"session_id":"c"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
 echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
 
 step "path protection"

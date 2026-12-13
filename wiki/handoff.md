@@ -11,6 +11,5 @@ Keep it short. Older handoffs live in the log.
 - Task:
 - Done:
 - Pending:
-- Verified / not yet tested:
 - Flags and risks:
 - Files touched:
