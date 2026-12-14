@@ -185,6 +185,37 @@ grep -q 'src/blocks.py' <<<"$out" && fail "t5's note stayed after t5 updated its
 for s in b5 b6 b7 b8 b9; do echo "{\"session_id\":\"$s\"}" | $PY wiki-system/scripts/hooks/session-memory end >/dev/null; done
 rm -f src/blocks.py .claude/state/handoff-missing-t5.*; cp "$TMP/handoff.keep" wiki/handoff.md
 
+step "kit 0.10: checkpoints, start text limit, time limit"
+rm -f .claude/state/block-*; cp wiki/handoff.md "$TMP/handoff.keep10"; cp config.yaml "$TMP/config.keep10"; cp wiki/decisions.md "$TMP/decisions.keep10"
+mkdir -p src
+printf '{"type":"user","message":{"content":"fix the login, key sk-abcdefghijklmnopqrstuvwx"}}\n{"type":"assistant","message":{"content":[{"type":"text","text":"Fixing it."},{"type":"tool_use","name":"Edit","input":{"file_path":"%s/src/mine10.py"}}]}}\n' "$(native "$TMP/p")" > "$TMP/tr10.jsonl"
+echo '{"session_id":"k10a"}' | LLM_WIKI_TERMINAL=t5 $PY wiki-system/scripts/hooks/session-memory start >/dev/null
+echo '{"session_id":"k10b"}' | LLM_WIKI_TERMINAL=t6 $PY wiki-system/scripts/hooks/session-memory start >/dev/null
+sleep 1; echo a > src/mine10.py; echo b > src/other10.py
+printf '{"session_id":"k10a","transcript_path":"%s"}' "$(native "$TMP/tr10.jsonl")" | LLM_WIKI_TERMINAL=t5 $PY wiki-system/scripts/hooks/session-memory note
+cp10="$(cat .claude/state/checkpoints/t5/*.md 2>/dev/null)"
+grep -q 'fix the login' <<<"$cp10" || fail "no checkpoint with the owner's message"
+grep -q 'sk-abcdef' <<<"$cp10" && fail "a key-like value reached the checkpoint"
+grep -A1 "this terminal's AI edited" <<<"$cp10" | grep -q 'src/mine10.py' || fail "checkpoint does not list this terminal's own files"
+grep -A2 'another terminal' <<<"$cp10" | grep -q 'src/other10.py' || fail "checkpoint does not mark the other files"
+[ -z "$(git status --porcelain .claude/state)" ] || fail "checkpoints are not outside git"
+out="$(echo '{"session_id":"k10c"}' | LLM_WIKI_TERMINAL=t5 $PY wiki-system/scripts/hooks/session-memory start)"
+grep -q 'Last checkpoint' <<<"$out" || fail "an abruptly closed terminal does not get its checkpoint back"
+out="$(echo '{"session_id":"k10d"}' | LLM_WIKI_TERMINAL=t6 $PY wiki-system/scripts/hooks/session-memory start)"
+grep -q 'Last checkpoint' <<<"$out" && fail "another terminal was shown t5's checkpoint"
+for i in $(seq 1 60); do printf '\n## D-%04d | Decision %s %s\n- Date: 2026-12-14 | Decided by: owner | Status: active\n- Decision: %s\n- Scope: whole project\n' "$((900+i))" "$i" "$(printf 'x%.0s' $(seq 1 60))" "$(printf 'y%.0s' $(seq 1 150))" >> wiki/decisions.md; done
+sed -i.bak 's/start_max_chars: 9000/start_max_chars: 2500/' config.yaml && rm -f config.yaml.bak
+out="$(echo '{"session_id":"k10e"}' | $PY wiki-system/scripts/hooks/session-memory start)"
+[ "${#out}" -le 2600 ] || fail "start text is over its limit: ${#out} characters"
+grep -q 'shortened: read wiki/decisions.md' <<<"$out" || fail "a shortened section does not say where to read on"
+sed -i.bak 's/hook_time_limit_ms: 1000/hook_time_limit_ms: 1/' config.yaml && rm -f config.yaml.bak
+out="$(echo '{"session_id":"k10f"}' | $PY wiki-system/scripts/hooks/session-memory start 2>/dev/null)"
+grep -q 'took too long' <<<"$out" || fail "a slow start does not step aside"
+grep -q 'TooSlow' .claude/state/hook-error.json || fail "a slow hook leaves no note for doctor"
+for s in k10a k10b k10c k10d k10e k10f; do echo "{\"session_id\":\"$s\"}" | $PY wiki-system/scripts/hooks/session-memory end >/dev/null; done
+cp "$TMP/decisions.keep10" wiki/decisions.md; cp "$TMP/config.keep10" config.yaml; cp "$TMP/handoff.keep10" wiki/handoff.md
+rm -rf src/mine10.py src/other10.py .claude/state/checkpoints .claude/state/hook-error.json .claude/state/handoff-missing*
+
 step "kit 0.8: commits of project files are never blocked by the memory guard"
 printf '# Changelog\n## [2026-12-01] change | old note\n- [ ] T-001 old\n## D-0001 | old\n' > CHANGELOG.md
 git add CHANGELOG.md && git -c user.email=t@t -c user.name=t commit -qm "project changelog"

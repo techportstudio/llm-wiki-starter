@@ -97,7 +97,7 @@ def kit_files():
             p = Path(dirpath) / n
             if rel in SKIP_FILES or p.is_symlink() or (SECRET.search(rel) and rel != ".env.example"):
                 continue
-            if rel.endswith(".pyc") or rel == "settings.local.json":
+            if rel.endswith(".pyc") or rel == "settings.local.json" or rel == ".git":   # .git is a file in a worktree
                 continue
             files[rel] = p
     return files

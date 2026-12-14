@@ -177,7 +177,8 @@ my-project/
 | `scripts/setup-security` | Checks secret protection; installs the commit check |
 | `scripts/sync-skills` | Copies approved skills to `.claude/skills/` and `.agents/skills/` |
 | `scripts/py` | Runs the Python scripts with whichever Python 3 is installed |
-| `scripts/hooks/session-memory` | Claude Code: loads the memory at start, reminds about the handoff |
+| `scripts/hooks/session-memory` | Claude Code: loads the memory at start (within `start_max_chars`), notes unrecorded work, writes local checkpoints |
+| `scripts/checkpoints.py` | Local checkpoints per terminal (`.claude/state/checkpoints/`, outside git): what a closed chat was doing |
 | `scripts/hooks/protect-paths` | Claude Code: blocks edits to protected files and deleting root `wiki/` or `raw/` |
 | `scripts/hooks/pre-commit`, `wiki-guard` | Git: blocks committing secrets and deleting anything from the memory |
 

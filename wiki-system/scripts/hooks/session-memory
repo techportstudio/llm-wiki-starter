@@ -21,6 +21,7 @@ import datetime as dt
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -29,6 +30,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True   # importing handoff_blocks must not leave __pycache__ in the project
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # wiki-system/scripts
 import handoff_blocks  # noqa: E402  (kit 0.9: one handoff block per terminal)
+import checkpoints  # noqa: E402  (kit 0.10: a black box per terminal)
 
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 WIKI = ROOT / "wiki"
@@ -330,6 +332,7 @@ def start(data):
     (STATE / "last-start").write_text(str(time.time()))
     if TERMINAL:
         session_file(data, "block").write_text(own_block_digest())
+        remember_own_update(data)
     cfg = read(ROOT / "config.yaml")
     name = re.search(r'(?m)^\s*name:\s*"?([^"\n]*)', cfg)
     out = [f"# Project memory: {name.group(1) if name else ROOT.name}",
@@ -339,6 +342,15 @@ def start(data):
         out += ["## Previous session ended without updating the handoff",
                 "Before new work, update wiki/handoff.md from these changes:",
                 first_lines(read(MISSING), 20), ""]
+    checkpoints.archive_old(STATE, 30)
+    cp = checkpoints.latest(STATE, TERMINAL, after=own_handoff_time())
+    if cp:
+        out += ["## Last checkpoint (the chat may have closed without an end)",
+                "Continue from here; write the handoff from it if it was not written:",
+                first_lines(strip_front(cp), 30), ""]
+    stale = stale_memory()
+    if stale:
+        out += [stale, ""]
     b = brief()
     if b:
         out += b + [""]
@@ -391,7 +403,90 @@ def start(data):
     logs = re.findall(r"(?m)^## \[(\d{4}-\d{2}-\d{2})\] (.+)$", read(WIKI / "log.md"))[-5:]
     if logs:
         out += ["", "## Recent log (wiki/log.md)"] + [f"- {d} {t}" for d, t in logs]
-    print("\n".join(out))
+    print(cap_start(out, cfg_int("start_max_chars", 9000)))
+
+
+def stale_memory():
+    """One line when code was committed after the handoff was last changed (kit 0.10): a forgotten
+    handoff, a branch switch or a reset. Git, not file times, so a checkout does not fool it."""
+    code = git("log", "-1", "--format=%ct", "--", ".", ":(exclude)wiki")
+    memo = git("log", "-1", "--format=%ct", "--", "wiki/handoff.md")
+    try:
+        code_t, memo_t = int(code or 0), int(memo or 0)
+    except ValueError:
+        return ""
+    if code_t and memo_t and code_t > memo_t + 60 and mtime(HANDOFF) < code_t:
+        return (f"Note: code was committed after the last handoff update "
+                f"({dt.datetime.fromtimestamp(code_t):%Y-%m-%d %H:%M}); the handoff may be behind the code.")
+    return ""
+
+
+SHORTEN = [   # trimmed in this order until the start text fits (most important stays)
+    ("## Recent log", 0), ("## Index catalog", 10), ("## Maintenance", 3),
+    ("## Open tasks", 8), ("## Active decisions", 12), ("## Index catalog", 1),
+    ("## Git state", 3), ("## Last handoff", 40), ("## Open tasks", 3), ("## Active decisions", 5),
+]
+
+
+def cap_start(lines, limit):
+    """Keep the start text under `limit` characters (kit 0.10): Claude Code and Codex show only a
+    short preview of hook text over 10,000 characters. Sections are shortened in SHORTEN order,
+    each with a pointer to the full file; the owner's rules and this terminal's block come first."""
+    text = "\n".join(lines)
+    if not limit or len(text) <= limit:
+        return text
+    sections, cur = [], []
+    for l in lines:
+        if l.startswith("## ") and cur:
+            sections.append(cur)
+            cur = []
+        cur.append(l)
+    sections.append(cur)
+    for head, keep in SHORTEN:
+        for i, sec in enumerate(sections):
+            if sec and sec[0].startswith(head) and len(sec) > keep + 1:
+                src = re.search(r"\(([\w./-]+\.md)", sec[0]) or re.search(r"(wiki/[\w./-]+\.md)", sec[0])
+                where = src.group(1) if src else "the wiki"
+                body = [l for l in sec[1:] if l.strip()][:keep]
+                sections[i] = ([sec[0]] + body + [f"- [shortened: read {where}]", ""]) if keep else \
+                              [f"{sec[0]} [shortened: read {where}]", ""]
+                break
+        text = "\n".join(l for s in sections for l in s)
+        if len(text) <= limit:
+            return text
+    return text[: limit - 60].rsplit("\n", 1)[0] + "\n[shortened: read wiki/handoff.md and wiki/index.md]"
+
+
+def own_handoff_time():
+    """When this terminal's handoff last changed: its own block in a named terminal (recorded by
+    note/end when the block's digest changed), else the handoff file."""
+    if not TERMINAL:
+        return mtime(HANDOFF)
+    return float(read(STATE / f"block-updated-{re.sub(r'[^A-Za-z0-9._-]', '_', TERMINAL)}") or 0)
+
+
+def remember_own_update(data):
+    """Record the time this terminal's block changed (only when its content really changed)."""
+    if not TERMINAL:
+        return
+    safe = re.sub(r'[^A-Za-z0-9._-]', '_', TERMINAL)
+    digest, seen = own_block_digest(), STATE / f"block-digest-{safe}"
+    if digest and read(seen).strip() != digest:
+        STATE.mkdir(parents=True, exist_ok=True)
+        if read(seen).strip():   # the first sighting only remembers the digest
+            (STATE / f"block-updated-{safe}").write_text(str(time.time()))
+        seen.write_text(digest)
+
+
+def checkpoint(data):
+    """A new checkpoint file at most every checkpoint_minutes (kit 0.10). Never blocks."""
+    if time.time() - own_handoff_time() < 120:
+        return   # the handoff was just written: a normal end, nothing to protect
+    began = float(read(session_file(data, "start")) or 0)
+    changed = changed_since(began) if began else []
+    checkpoints.write(STATE, ROOT, TERMINAL, str(data.get("session_id") or ""),
+                      data.get("transcript_path") or "", data.get("harness") or "",
+                      changed, cfg_int("checkpoint_minutes", 10))
 
 
 def quiet():
@@ -403,6 +498,8 @@ def quiet():
 
 def note(data):
     """Record unrecorded work for the next session start. Never prints, never blocks."""
+    remember_own_update(data)
+    checkpoint(data)
     began = float(read(session_file(data, "start")) or 0)
     changed = changed_since(max(handoff_ref(data), began)) if began else []
     if changed:
@@ -415,6 +512,7 @@ def stop(data):
     if quiet():
         note(data)
         return
+    checkpoint(data)
     if data.get("stop_hook_active"):
         return
     minutes = cfg_int("handoff_reminder_minutes", 30)
@@ -502,6 +600,7 @@ def chat_check(data, began):
 
 
 def end(data):
+    remember_own_update(data)
     began = float(read(session_file(data, "start")) or 0)
     changed = changed_since(max(handoff_ref(data), began)) if began else []
     if changed:
@@ -529,9 +628,37 @@ def main():
     {"start": start, "stop": stop, "end": end, "note": note}[mode](data)
 
 
+class TooSlow(Exception):
+    pass
+
+
+def record_error(e):
+    """Time and error type only (no paths, no text) for doctor (kit 0.10)."""
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        (STATE / "hook-error.json").write_text(json.dumps({
+            "time": dt.datetime.now().isoformat(timespec="seconds"),
+            "hook": "session-memory " + (sys.argv[1] if len(sys.argv) > 1 else ""),
+            "error": type(e).__name__}) + "\n")
+    except OSError:
+        pass
+
+
 if __name__ == "__main__":
+    limit = cfg_int("hook_time_limit_ms", 1000) / 1000.0
+    if hasattr(signal, "setitimer") and limit > 0:   # not on Windows: there the hook just runs
+        def _slow(*_):
+            raise TooSlow()
+        signal.signal(signal.SIGALRM, _slow)
+        signal.setitimer(signal.ITIMER_REAL, limit * (2 if sys.argv[1:2] == ["start"] else 1))
     try:
         main()
-    except Exception as e:   # a memory hook must never break the session
+    except Exception as e:   # a memory hook must never break or slow the session
+        record_error(e)
+        if sys.argv[1:2] == ["start"] and isinstance(e, TooSlow):
+            print("# Project memory\n(The memory took too long to load; read wiki/handoff.md and wiki/index.md.)")
         print(f"session-memory: skipped ({type(e).__name__})", file=sys.stderr)
+    finally:
+        if hasattr(signal, "setitimer"):
+            signal.setitimer(signal.ITIMER_REAL, 0)
     sys.exit(0)

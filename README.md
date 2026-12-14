@@ -1,4 +1,4 @@
-# LLM Wiki Starter Kit (v0.9.0)
+# LLM Wiki Starter Kit (v0.10.0)
 
 A project template that gives your AI a lasting memory for each project. Claude, Codex and
 Gemini read the same `AGENTS.md` and `wiki/`, so any of them continues where the last

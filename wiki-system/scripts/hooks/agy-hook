@@ -13,14 +13,35 @@ session-memory and protect-paths:
 
 Any error fails open (allow / empty JSON) so a memory hook never breaks a session.
 """
+import datetime as dt
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 HOOK_DIR = Path(__file__).resolve().parent
 ROOT = HOOK_DIR.parents[2]
+STATE = ROOT / ".claude" / "state"
+
+
+def record_error(mode, err_type):
+    try:
+        if not (ROOT / "wiki").is_dir():
+            return
+        STATE.mkdir(parents=True, exist_ok=True)
+        (STATE / "hook-error.json").write_text(
+            json.dumps({
+                "time": dt.datetime.now().isoformat(timespec="seconds"),
+                "hook": f"agy-hook {mode}".strip(),
+                "error": str(err_type),
+            }) + "\n",
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
 
 
 def hook_env():
@@ -34,7 +55,7 @@ def run_hook(script_name, args, payload, timeout):
     if not script.is_file():
         return None
     return subprocess.run(
-        [sys.executable, str(script), *args],
+        [sys.executable, "-B", str(script), *args],
         input=json.dumps(payload),
         cwd=str(ROOT),
         env=hook_env(),
@@ -50,8 +71,11 @@ def handle_start(data):
     payload = {
         "session_id": str(data.get("conversationId") or ""),
         "cwd": str(data.get("cwd") or ROOT),
+        "transcript_path": str(data.get("transcriptPath") or ""),
+        "harness": "agy",
+        "last_user_input": str(data.get("lastUserInput") or ""),
     }
-    r = run_hook("session-memory", ["start"], payload, timeout=12)
+    r = run_hook("session-memory", ["start"], payload, timeout=3)
     text = (r.stdout or "").strip() if r and r.returncode == 0 else ""
     if text:
         print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": text}}]}))
@@ -64,8 +88,11 @@ def handle_stop(data):
         "session_id": str(data.get("conversationId") or ""),
         "cwd": str(data.get("cwd") or ROOT),
         "stop_hook_active": bool(data.get("continuationActive")),
+        "transcript_path": str(data.get("transcriptPath") or ""),
+        "harness": "agy",
+        "last_user_input": str(data.get("lastUserInput") or ""),
     }
-    run_hook("session-memory", ["note"], payload, timeout=12)
+    run_hook("session-memory", ["note"], payload, timeout=3)
     print("{}")
 
 
@@ -171,6 +198,7 @@ if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
         main()
-    except Exception:
+    except Exception as e:
+        record_error(mode, type(e).__name__)
         print(json.dumps({"decision": "allow"}) if mode == "pretool" else "{}")
     sys.exit(0)

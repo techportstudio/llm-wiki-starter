@@ -7,6 +7,7 @@ wiki lint and secret protection. Exit code 1 if any WARN.
 """
 import datetime as dt
 import filecmp
+import json
 import os
 import re
 import shutil
@@ -52,6 +53,98 @@ def run(cmd):
         return -1, str(e)
 
 
+def parse_kit_parts(cfg_text):
+    """Return (present, dict) for kit_parts in config.yaml without PyYAML."""
+    lines = cfg_text.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r"^(\s*)kit_parts:\s*(.*)$", line)
+        if not m:
+            continue
+        base_indent = len(m.group(1))
+        rest = re.sub(r"\s+#.*$", "", m.group(2)).strip()
+        parts = {}
+        if rest.startswith("{") and rest.endswith("}"):
+            inner = rest[1:-1].strip()
+            for item in inner.split(",") if inner else []:
+                if ":" in item:
+                    k, v = item.split(":", 1)
+                    parts[k.strip().strip("\"'")] = v.strip().strip("\"'")
+            return True, parts
+        for sub in lines[i + 1:]:
+            if not sub.strip() or sub.lstrip().startswith("#"):
+                continue
+            indent = len(sub) - len(sub.lstrip())
+            if indent <= base_indent:
+                break
+            clean = re.sub(r"\s+#.*$", "", sub).strip()
+            if ":" in clean:
+                k, v = clean.split(":", 1)
+                parts[k.strip().strip("\"'")] = v.strip().strip("\"'")
+        return True, parts
+    return False, {}
+
+
+def foreign_claude_hooks(text):
+    """Non-kit hook entries in .claude/settings.json."""
+    try:
+        data = json.loads(text) if text.strip() else {}
+    except ValueError:
+        return []
+    hooks = data.get("hooks")
+    if not isinstance(hooks, dict):
+        return []
+    found = []
+    for event, entries in hooks.items():
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            handlers = entry.get("hooks") if isinstance(entry.get("hooks"), list) else [entry]
+            for h in handlers:
+                if not isinstance(h, dict):
+                    continue
+                cmd = str(h.get("command") or "")
+                if cmd and "wiki-system/scripts/" not in cmd:
+                    found.append(f"{event} ({cmd.split()[0]})")
+    return found
+
+
+def foreign_agents_hooks(text):
+    """Non-kit hook entries in .agents/hooks.json."""
+    try:
+        data = json.loads(text) if text.strip() else {}
+    except ValueError:
+        return []
+    if not isinstance(data, dict):
+        return []
+    found = []
+    for group, body in data.items():
+        if group != "llm-wiki":
+            if isinstance(body, dict):
+                evs = ", ".join(body.keys())
+                found.append(f"{group} ({evs})" if evs else group)
+            else:
+                found.append(str(group))
+            continue
+        if not isinstance(body, dict):
+            continue
+        for event, entries in body.items():
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                handlers = entry.get("hooks") if isinstance(entry.get("hooks"), list) else [entry]
+                for h in handlers:
+                    if not isinstance(h, dict):
+                        continue
+                    cmd = str(h.get("command") or "")
+                    if cmd and "wiki-system/scripts/" not in cmd:
+                        found.append(f"llm-wiki/{event} ({cmd.split()[0]})")
+    return found
+
+
 def main():
     if "-h" in sys.argv or "--help" in sys.argv:
         print(__doc__)
@@ -66,6 +159,10 @@ def main():
         ok("placeholders filled")
     v = re.search(r'kit_version:\s*"([^"]+)"', cfg)
     info(f"kit version {v.group(1) if v else 'unknown'}")
+    has_parts, parts = parse_kit_parts(cfg)
+    if has_parts:
+        desc = ", ".join(f"{k}={val}" for k, val in parts.items()) if parts else "default"
+        info(f"kit_parts: {desc}")
     kp = re.findall(r"(?m)^kit_path=(.*)$", read(Path(os.environ.get("LLM_WIKI_SETTINGS") or
                                                        Path.home() / ".llm-wiki" / "settings")))
     if kp and v:
@@ -111,6 +208,26 @@ def main():
             warn(msg) if ran or claude_work else info(msg + " (fine if only other tools work here)")
     else:
         warn("session memory hooks missing from .claude/settings.json (copy it from the kit)")
+    fc = foreign_claude_hooks(settings)
+    if fc:
+        info("foreign hook entries in .claude/settings.json (left untouched): " + ", ".join(fc))
+    fa = foreign_agents_hooks(read(ROOT / ".agents" / "hooks.json"))
+    if fa:
+        info("foreign hook entries in .agents/hooks.json (left untouched): " + ", ".join(fa))
+    hook_err = ROOT / ".claude" / "state" / "hook-error.json"
+    if hook_err.exists():
+        try:
+            err_data = json.loads(read(hook_err))
+        except ValueError:
+            err_data = {}
+        if isinstance(err_data, dict):
+            when = err_data.get("time") or err_data.get("timestamp") or err_data.get("at") or "unknown time"
+            etype = err_data.get("error") or err_data.get("error_type") or err_data.get("type") or "unknown error"
+            hook_name = err_data.get("hook") or err_data.get("mode") or ""
+            detail = f"{hook_name}: {etype}" if hook_name else str(etype)
+            warn(f"hook error recorded ({when}, {detail}) in .claude/state/hook-error.json")
+        else:
+            warn("hook error recorded in .claude/state/hook-error.json")
     missing = ROOT / ".claude" / "state" / "handoff-missing.txt"
     if missing.exists() and missing.stat().st_mtime > ((WIKI / "handoff.md").stat().st_mtime
                                                        if (WIKI / "handoff.md").exists() else 0):

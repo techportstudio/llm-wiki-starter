@@ -30,6 +30,7 @@ history, any file that differs is treated as edited (written as .kit-new, never 
 """
 import datetime as dt
 import filecmp
+import json
 import os
 import re
 import shutil
@@ -82,6 +83,48 @@ def base_commit(old):
         if cfg is not None and version_of(cfg.decode("utf-8", "replace")) == old:
             return c
     return None
+
+
+HOOK_FILES = {".claude/settings.json": "claude_hooks", ".agents/hooks.json": "agy_hooks"}
+KIT_HOOK = re.compile(r"wiki-system/scripts/(py|hooks/)")
+
+
+def part_switch(cfg, part):
+    """kit_parts in config.yaml (kit 0.10): '<part>: off' or '<part>: replaced' leaves that part
+    entirely to the project; anything else (or nothing) means on."""
+    m = re.search(r"(?ms)^\s*kit_parts:\s*\n((?:[ \t]+\S.*\n?)*)", cfg)
+    v = re.search(rf"(?m)^\s*{part}:\s*(\w+)", m.group(1)) if m else None
+    return v.group(1) if v else "on"
+
+
+def join_hooks(rel, cur, new):
+    """Kit 0.10, join, don't own: put the kit's current hook entries into the project's own hook
+    file and keep every other entry (the project's own hooks, permissions, other settings)."""
+    try:
+        mine, kit = json.loads(cur.decode("utf-8")), json.loads(new.decode("utf-8"))
+    except ValueError:
+        return None
+    if not isinstance(mine, dict) or not isinstance(kit, dict):
+        return None
+    if rel == ".agents/hooks.json":
+        mine["llm-wiki"] = kit.get("llm-wiki", {})
+    else:
+        hooks = mine.setdefault("hooks", {})
+        if not isinstance(hooks, dict):
+            return None
+        kit_events = kit.get("hooks") or {}
+        for event in sorted(set(hooks) | set(kit_events)):
+            groups = []
+            for g in hooks.get(event) or []:
+                own = [h for h in (g.get("hooks") or []) if not KIT_HOOK.search(str(h.get("command", "")))]
+                if own:
+                    groups.append({**g, "hooks": own})
+            groups += kit_events.get(event) or []
+            if groups:
+                hooks[event] = groups
+            else:
+                hooks.pop(event, None)
+    return (json.dumps(mine, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 def kit_files():
@@ -277,7 +320,8 @@ def main(args):
     if dirty.returncode == 0 and dirty.stdout.strip():
         print("  note: the project has uncommitted changes; commit them first so the upgrade is easy to review")
 
-    plan = {"add": [], "replace": [], "merge": [], "paths": [], "kit-new": [], "same": [], "remove": [], "keep": []}
+    plan = {"add": [], "replace": [], "merge": [], "join": [], "paths": [], "kit-new": [], "same": [], "remove": [],
+            "keep": []}
     current = kit_files()
     if vtuple(old) >= (0, 6, 0):   # the project's own files are never touched again
         for rel in [r for r in current if project_owned(r)]:
@@ -307,6 +351,17 @@ def main(args):
             fixed = "\n".join(out).encode("utf-8")
             plan["paths" if fixed != cur else "same"].append((rel, fixed if fixed != cur else None))
             continue
+        if rel in HOOK_FILES and part_switch(cfg, HOOK_FILES[rel]) in ("off", "replaced"):
+            plan["same"].append((rel, None))   # kit_parts: the project handles these hooks itself
+            continue
+        if rel in HOOK_FILES and not same_text(base, cur):
+            joined = join_hooks(rel, cur, new_data)   # edited by the project: join, never replace
+            if joined is not None:
+                if same_text(joined, cur):
+                    plan["same"].append((rel, None))
+                else:
+                    plan["join"].append((rel, joined))
+                continue
         if same_text(base, new_data):
             plan["same"].append((rel, None))   # the kit did not change it; your edits stay
         elif same_text(base, cur) and not memory_page(rel):
@@ -337,6 +392,7 @@ def main(args):
 
     for kind, label in (("add", "add"), ("replace", "update (unedited)"),
                         ("merge", "new 0.6.0 version, your lines kept at the end"),
+                        ("join", "kit hook entries joined, yours kept"),
                         ("paths", "memory page: only the kit's own lines get the new paths"),
                         ("kit-new", "edited by you: new version as .kit-new"),
                         ("remove", "remove (no longer in the kit)"), ("keep", "no longer in the kit, edited by you: kept")):
@@ -352,7 +408,7 @@ def main(args):
         n = data.decode("utf-8", "replace").split("## Kept from the old", 1)
         print(f"      {rel}: {0 if len(n) < 2 else len([l for l in n[1].splitlines()[1:] if l.strip()])} line(s) of yours kept")
     print(f"  unchanged: {len(plan['same'])} file(s)")
-    if not (plan["add"] or plan["replace"] or plan["merge"] or plan["paths"] or plan["kit-new"] or plan["remove"] or hook_notes) and new_cfg == cfg and old == new:
+    if not (plan["add"] or plan["replace"] or plan["merge"] or plan["join"] or plan["paths"] or plan["kit-new"] or plan["remove"] or hook_notes) and new_cfg == cfg and old == new:
         print("Already up to date.")
         return 0
     if not apply:
@@ -360,10 +416,10 @@ def main(args):
         return 0
 
     backup = dest / ".kit-backup" / TODAY
-    for kind in ("add", "replace", "merge", "paths", "kit-new"):
+    for kind in ("add", "replace", "merge", "join", "paths", "kit-new"):
         for rel, data in plan[kind]:
             target = dest / rel
-            if kind in ("replace", "merge", "paths"):
+            if kind in ("replace", "merge", "join", "paths"):
                 (backup / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(target, backup / rel)
             if kind == "kit-new":

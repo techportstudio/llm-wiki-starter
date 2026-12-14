@@ -3,6 +3,30 @@
 What changed in each version of the kit. This file is for the kit itself and is not copied
 into projects. To bring a project up to date, run `scripts/upgrade-project` (`--help` explains it).
 
+## 0.10.0 (2026-12-14)
+**The memory works out of sight.** Nothing new to learn; the hooks protect more and get in the way less.
+- **Checkpoints.** About every `checkpoint_minutes` (default 10) the stop hook writes a small new
+  file per terminal in `.claude/state/checkpoints/<terminal>/` (outside git, owner-only
+  permissions, key-like text hidden): the owner's last messages, the start of the AI's last
+  reply, the files this terminal's AI edited, and other changed files marked "changed by
+  another terminal or by hand". Works for Claude Code and Antigravity CLI. If a chat closes
+  without a handoff, the next start in that terminal shows its checkpoint. Older than 30 days:
+  moved to `checkpoints/archive/`, never deleted.
+- **Start text limit.** `start_max_chars` (default 9,000): above it, the least important
+  sections are shortened first, each with a pointer to the full file.
+- **Hooks never stall.** `hook_time_limit_ms` (default 1,000; start twice that): a slow hook
+  steps aside, and the error type goes to `.claude/state/hook-error.json` for `doctor`.
+- **Stale memory note** at start when code was committed after the last handoff update.
+- **Join, don't own.** An upgrade puts the kit's entries into a hook file the project edited and
+  keeps the project's own hooks and settings; `kit_parts` (`claude_hooks: off`, `agy_hooks: off`)
+  leaves a part to the project entirely. `doctor` lists foreign hooks.
+- **Search** ranks decisions, tasks, overview and topics higher and the log lower, matches
+  simple word stems (`monetize` finds `monetization`) and shows the section heading.
+- **Log archive** also when the log passes `log_archive_after_lines` (default 300).
+- **Rulebook:** good answers and lessons are saved without asking (one-line note to the owner);
+  decisions still need the owner's yes.
+- Fixed: `adopt-project` in a git worktree.
+
 ## 0.9.0 (2026-12-14)
 **One handoff block per terminal.** When several terminals work on one project at once (for
 example a terminal host that runs Claude Code and Gemini side by side), each keeps its own
