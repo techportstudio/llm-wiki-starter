@@ -94,6 +94,8 @@ def kit_files():
         for n in names:
             rel = (Path(rel_dir) / n).as_posix() if rel_dir != "." else n
             p = Path(dirpath) / n
+            if rel == ".git":   # the kit itself is a git worktree: its .git is a file (0.9)
+                continue
             if rel in SKIP_FILES or p.is_symlink() or (SECRET.search(rel) and rel != ".env.example"):
                 continue
             files[rel] = p

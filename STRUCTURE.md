@@ -2,7 +2,7 @@
 
 Every folder and file in the kit repository and in a project made with
 `scripts/new-project`, what each one is for, and how the AI uses them. Counted for kit
-version 0.8.0. All plain text: no images or large files.
+version 0.9.0. All plain text: no images or large files.
 
 ## Size
 

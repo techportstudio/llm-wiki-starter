@@ -347,6 +347,18 @@ tool = data.get("tool_name") or ""
 ti = data.get("tool_input") or {}
 root = os.path.abspath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 base_cwd = os.path.abspath(data.get("cwd") or root)
+# The kit repository itself (it has .kit/MAINTAINING.md): wiki-system/, wiki/ and raw/ are the kit's
+# templates there, edited by whoever maintains the kit. In every project they stay guarded (0.9).
+def _kit_repo(root):
+    try:
+        with open(os.path.join(root, "config.yaml"), encoding="utf-8", errors="replace") as f:
+            templated = re.search(r"{{[A-Z_]+}}", f.read()) is not None   # a project's config is filled in
+    except OSError:
+        return False
+    return templated and os.path.isfile(os.path.join(root, ".kit", "MAINTAINING.md"))
+
+
+KIT_REPO = _kit_repo(root)
 
 if tool == "Bash":
     cmd = ti.get("command") or ""
@@ -361,6 +373,8 @@ rel = safe_relpath(full_path, root) or full_path.replace(os.sep, "/")
 
 if is_env_secret(rel):
     block(f"{rel} holds secrets and is protected.")
+if KIT_REPO and not is_env_secret(rel):
+    sys.exit(0)
 if rel.startswith("wiki-system/"):
     block(f"{rel} is a kit file of the wiki system. Only a kit upgrade (upgrade-project) changes it.")
 if rel.startswith("raw/"):
