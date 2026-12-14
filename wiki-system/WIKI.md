@@ -77,7 +77,7 @@ it. Monthly: `wiki-system/scripts/cleanup`, `--apply` after owner OK. Age alone 
 Overwrite `wiki/handoff.md` (current state only, never dated entries; under 40 lines): done, pending,
 verified versus not yet tested, flags, files touched. Append a `handoff` entry to `wiki/log.md`.
 The memory never interrupts project work: hooks only note unrecorded work for the next start.
-Several tools at once: one handoff block `## <tool> (<terminal>)` each, overwrite only your own.
+Several terminals: one block each, `## <tool> (<terminal $LLM_WIKI_TERMINAL>)` + `- Updated: <date>`; edit only yours.
 Commit (and push) before switching computers, pull before starting. Tasks: `wiki-system/scripts/task add|done|list --by "<tool> (<model>)"`.
 
 ## Session review (with the handoff)

@@ -26,11 +26,17 @@ import sys
 import time
 from pathlib import Path
 
+sys.dont_write_bytecode = True   # importing handoff_blocks must not leave __pycache__ in the project
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # wiki-system/scripts
+import handoff_blocks  # noqa: E402  (kit 0.9: one handoff block per terminal)
+
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[3])
 WIKI = ROOT / "wiki"
 STATE = ROOT / ".claude" / "state"
 HANDOFF = WIKI / "handoff.md"
-MISSING = STATE / "handoff-missing.txt"
+TERMINAL = handoff_blocks.terminal_name()   # '' in a normal terminal: everything as before kit 0.9
+MISSING = STATE / (f"handoff-missing-{re.sub(r'[^A-Za-z0-9._-]', '_', TERMINAL)}.txt" if TERMINAL
+                   else "handoff-missing.txt")
 SKIP_DIRS = {".git", ".claude", "node_modules", "__pycache__", ".venv", "venv", "dist",
              "build", ".next", ".cache", ".obsidian", "tmp"}
 SKIP_FILES = {"wiki/handoff.md", "wiki/log.md"}
@@ -138,12 +144,42 @@ def handoff_limits():
 
 
 def handoff_too_long():
-    """'N lines, M characters' when wiki/handoff.md is over its limits, else ''."""
+    """'N lines, M characters' when wiki/handoff.md is over its limits, else ''. With one block per
+    terminal (kit 0.9) the limits apply to each block: the over-limit blocks are named."""
     text = strip_front(read(HANDOFF))
+    if handoff_blocks.parse(text)[1]:
+        return "; ".join(handoff_blocks.too_long(text, *handoff_limits()))
     lines, chars = len([l for l in text.splitlines() if l.strip()]), len(text)
     max_lines, max_chars = handoff_limits()
     over = (max_lines and lines > max_lines) or (max_chars and chars > max_chars)
     return f"{lines} lines, {chars} characters" if over else ""
+
+
+def own_block_digest():
+    blocks = handoff_blocks.parse(strip_front(read(HANDOFF)))[1]
+    return handoff_blocks.digest(handoff_blocks.own(blocks, TERMINAL)) if blocks or TERMINAL else ""
+
+
+def write_missing(text):
+    STATE.mkdir(parents=True, exist_ok=True)
+    MISSING.write_text(text)
+    if TERMINAL:   # the note stays until THIS terminal rewrites its block
+        MISSING.with_suffix(".block").write_text(own_block_digest())
+
+
+def missing_still_open():
+    if TERMINAL and MISSING.with_suffix(".block").exists():
+        return read(MISSING.with_suffix(".block")).strip() == own_block_digest()
+    return mtime(HANDOFF) < mtime(MISSING)
+
+
+def handoff_ref(data):
+    """When the handoff last counted as updated for this session. In a named terminal (kit 0.9)
+    only this terminal's own block counts: another terminal's update does not record this work."""
+    if not TERMINAL:
+        return mtime(HANDOFF)
+    at_start = read(session_file(data, "block")).strip()
+    return mtime(HANDOFF) if at_start and at_start != own_block_digest() else 0.0
 
 
 def clip(text, chars):
@@ -287,17 +323,19 @@ def git_state():
 
 def start(data):
     STATE.mkdir(parents=True, exist_ok=True)
-    for old in [p for s in ("start", "reminded", "chatcheck", "longreminded") for p in STATE.glob(f"*.{s}")]:
+    for old in [p for s in ("start", "reminded", "chatcheck", "longreminded", "block") for p in STATE.glob(f"*.{s}")]:
         if time.time() - mtime(old) > 7 * 86400:   # left behind by sessions that crashed
             old.unlink()
     session_file(data, "start").write_text(str(time.time()))
     (STATE / "last-start").write_text(str(time.time()))
+    if TERMINAL:
+        session_file(data, "block").write_text(own_block_digest())
     cfg = read(ROOT / "config.yaml")
     name = re.search(r'(?m)^\s*name:\s*"?([^"\n]*)', cfg)
     out = [f"# Project memory: {name.group(1) if name else ROOT.name}",
            "(Loaded automatically by wiki-system/scripts/hooks/session-memory. Full map: wiki/index.md;"
            " open other pages only when the task needs them.)", ""]
-    if MISSING.exists() and mtime(HANDOFF) < mtime(MISSING):
+    if MISSING.exists() and missing_still_open():
         out += ["## Previous session ended without updating the handoff",
                 "Before new work, update wiki/handoff.md from these changes:",
                 first_lines(read(MISSING), 20), ""]
@@ -310,8 +348,16 @@ def start(data):
         out += [f"## The handoff is too long ({too_long}; limit {max_lines} lines, {max_chars} characters)",
                 "Before new work, rewrite wiki/handoff.md as the current state only (wiki-system/WIKI.md, "
                 "Session end). Older details are already in wiki/log.md and git; never add dated entries to it.", ""]
-    out += ["## Last handoff (wiki/handoff.md)",
-            clip(first_lines(strip_front(read(HANDOFF)), handoff_limits()[0] or 40), handoff_limits()[1]), ""]
+    text = strip_front(read(HANDOFF))
+    if handoff_blocks.parse(text)[1] or TERMINAL:
+        # Several terminals: this one's block first and in full, old blocks as one line (kit 0.9).
+        shown = handoff_blocks.for_start(text, TERMINAL, cfg_int("handoff_stale_days", 7))
+        n = (handoff_limits()[0] or 40) * max(1, len(handoff_blocks.parse(text)[1]))
+        c = handoff_limits()[1] * max(1, len(handoff_blocks.parse(text)[1])) if handoff_limits()[1] else 0
+        out += ["## Last handoff (wiki/handoff.md)", clip(first_lines(shown, n), c), ""]
+    else:
+        out += ["## Last handoff (wiki/handoff.md)",
+                clip(first_lines(text, handoff_limits()[0] or 40), handoff_limits()[1]), ""]
     gs = git_state()
     if gs:
         out += gs + [""]
@@ -358,10 +404,9 @@ def quiet():
 def note(data):
     """Record unrecorded work for the next session start. Never prints, never blocks."""
     began = float(read(session_file(data, "start")) or 0)
-    changed = changed_since(max(mtime(HANDOFF), began)) if began else []
+    changed = changed_since(max(handoff_ref(data), began)) if began else []
     if changed:
-        STATE.mkdir(parents=True, exist_ok=True)
-        MISSING.write_text(f"Noted {dt.datetime.now():%Y-%m-%d %H:%M}; files changed after "
+        write_missing(f"Noted {dt.datetime.now():%Y-%m-%d %H:%M}; files changed after "
                            "the last handoff update:\n" + "\n".join(f"- {c}" for c in changed[:20]) +
                            (f"\n- (... {len(changed) - 20} more)" if len(changed) > 20 else "") + "\n")
 
@@ -392,7 +437,7 @@ def stop(data):
         return
     if now - mtime(reminded) < minutes * 60:
         return
-    changed = changed_since(max(mtime(HANDOFF), began))
+    changed = changed_since(max(handoff_ref(data), began))
     if not changed:
         chat_check(data, began)
         return
@@ -403,7 +448,7 @@ def stop(data):
         f"Project memory: {len(changed)} file(s) changed since wiki/handoff.md was last updated "
         f"({shown}). Overwrite wiki/handoff.md now, in a few lines: date and model, task, done, "
         "pending, verified versus not yet tested, flags and risks, files touched (with several tools at "
-        "once, overwrite only your own block). If the task is "
+        "once, overwrite only your own block" + (f" `## <tool> ({TERMINAL})`" if TERMINAL else "") + "). If the task is "
         "finished (not in the middle of work), also review the session (wiki-system/WIKI.md, "
         "Session review): if the owner decided something lasting, "
         "a lesson was learned, or wiki/overview.md or wiki/brief.md is now wrong, list the draft "
@@ -458,13 +503,12 @@ def chat_check(data, began):
 
 def end(data):
     began = float(read(session_file(data, "start")) or 0)
-    changed = changed_since(max(mtime(HANDOFF), began)) if began else []
+    changed = changed_since(max(handoff_ref(data), began)) if began else []
     if changed:
-        STATE.mkdir(parents=True, exist_ok=True)
-        MISSING.write_text(f"Session ended {dt.datetime.now():%Y-%m-%d %H:%M}; files changed after "
+        write_missing(f"Session ended {dt.datetime.now():%Y-%m-%d %H:%M}; files changed after "
                            "the last handoff update:\n" + "\n".join(f"- {c}" for c in changed[:20]) +
                            (f"\n- (... {len(changed) - 20} more)" if len(changed) > 20 else "") + "\n")
-    for suffix in ("start", "reminded", "chatcheck", "longreminded"):
+    for suffix in ("start", "reminded", "chatcheck", "longreminded", "block"):
         try:
             session_file(data, suffix).unlink()
         except OSError:

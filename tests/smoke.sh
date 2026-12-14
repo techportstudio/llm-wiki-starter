@@ -161,6 +161,30 @@ echo '{"session_id":"w"}' | $PY wiki-system/scripts/hooks/session-memory start >
 [ "$(git status --porcelain .claude .agents)" = "$before" ] || fail "session start wrote into the project"
 echo '{"session_id":"w"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
 
+step "kit 0.9: one handoff block per terminal"
+cp wiki/handoff.md "$TMP/handoff.keep"
+printf '# Handoff\nOverwrite only your own block.\n\n## Claude Code (t5)\n- Updated: %s\n- Done: login page\n\n## Gemini (t6)\n- Updated: %s\n- Done: tests\n\n## Codex (old)\n- Updated: 2020-01-01\n- Done: long ago\n' "$(date +%F)" "$(date +%F)" > wiki/handoff.md
+sleep 1
+out="$(echo '{"session_id":"b6"}' | LLM_WIKI_TERMINAL=t6 $PY wiki-system/scripts/hooks/session-memory start)"
+grep -q 'This terminal: t6' <<<"$out" || fail "start does not name this terminal: $out"
+first="$(grep -m1 -n '^## Gemini (t6)' <<<"$out" | cut -d: -f1)"; other="$(grep -m1 -n '^## Claude Code (t5)' <<<"$out" | cut -d: -f1)"
+[ -n "$first" ] && [ -n "$other" ] && [ "$first" -lt "$other" ] || fail "this terminal's block is not shown first"
+grep -q 'Codex (old) - last updated 2020-01-01' <<<"$out" || fail "an old block is not shortened to one line"
+echo '{"session_id":"b5"}' | LLM_WIKI_TERMINAL=t5 $PY wiki-system/scripts/hooks/session-memory start >/dev/null
+sleep 1; mkdir -p src && echo b > src/blocks.py
+sed -i.bak 's/- Done: tests/- Done: more tests/' wiki/handoff.md && rm -f wiki/handoff.md.bak   # t6 updates ITS block
+echo '{"session_id":"b5"}' | LLM_WIKI_TERMINAL=t5 $PY wiki-system/scripts/hooks/session-memory note
+grep -q 'src/blocks.py' .claude/state/handoff-missing-t5.txt || fail "another terminal's update hid t5's unrecorded work"
+out="$(echo '{"session_id":"b7"}' | LLM_WIKI_TERMINAL=t6 $PY wiki-system/scripts/hooks/session-memory start)"
+grep -q 'src/blocks.py' <<<"$out" && fail "t6 was shown t5's note"
+out="$(echo '{"session_id":"b8"}' | LLM_WIKI_TERMINAL=t5 $PY wiki-system/scripts/hooks/session-memory start)"
+grep -q 'src/blocks.py' <<<"$out" || fail "t5's next start does not show its noted work"
+sed -i.bak 's/- Done: login page/- Done: login page and blocks/' wiki/handoff.md && rm -f wiki/handoff.md.bak
+out="$(echo '{"session_id":"b9"}' | LLM_WIKI_TERMINAL=t5 $PY wiki-system/scripts/hooks/session-memory start)"
+grep -q 'src/blocks.py' <<<"$out" && fail "t5's note stayed after t5 updated its own block"
+for s in b5 b6 b7 b8 b9; do echo "{\"session_id\":\"$s\"}" | $PY wiki-system/scripts/hooks/session-memory end >/dev/null; done
+rm -f src/blocks.py .claude/state/handoff-missing-t5.*; cp "$TMP/handoff.keep" wiki/handoff.md
+
 step "kit 0.8: commits of project files are never blocked by the memory guard"
 printf '# Changelog\n## [2026-12-01] change | old note\n- [ ] T-001 old\n## D-0001 | old\n' > CHANGELOG.md
 git add CHANGELOG.md && git -c user.email=t@t -c user.name=t commit -qm "project changelog"

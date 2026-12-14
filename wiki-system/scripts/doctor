@@ -15,6 +15,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True   # importing handoff_blocks must not leave __pycache__ in the project
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import handoff_blocks  # noqa: E402  (kit 0.9)
 WIKI = ROOT / "wiki"
 warns = 0
 
@@ -112,6 +115,12 @@ def main():
     if missing.exists() and missing.stat().st_mtime > ((WIKI / "handoff.md").stat().st_mtime
                                                        if (WIKI / "handoff.md").exists() else 0):
         warn("last session ended without updating wiki/handoff.md (the next session will be told)")
+    for note in sorted((ROOT / ".claude" / "state").glob("handoff-missing-*.txt")):   # named terminals (0.9)
+        mark = note.with_suffix(".block")
+        blocks = handoff_blocks.parse(read(WIKI / "handoff.md"))[1]
+        name = note.stem[len("handoff-missing-"):]
+        if not mark.exists() or read(mark).strip() == handoff_blocks.digest(handoff_blocks.own(blocks, name)):
+            warn(f"terminal {name} ended without updating its handoff block (its next session will be told)")
     info("other tools (Codex, Gemini, local models) follow the reading order in AGENTS.md")
 
     code, out = run([sys.executable, "wiki-system/scripts/sync-skills", "--check", "--quiet"])
@@ -128,12 +137,13 @@ def main():
         age = (dt.datetime.now() - dt.datetime.fromtimestamp(handoff.stat().st_mtime)).days
         info(f"handoff last changed {age} day(s) ago")
         text = re.sub(r"\A---\n.*?\n---\n", "", read(handoff), flags=re.S).strip()
-        lines, chars = len([l for l in text.splitlines() if l.strip()]), len(text)
         max_lines = int((re.search(r"(?m)^\s*handoff_max_lines:\s*(\d+)", read(ROOT / "config.yaml")) or [0, 40])[1])
         max_chars = int((re.search(r"(?m)^\s*handoff_max_chars:\s*(\d+)", read(ROOT / "config.yaml")) or [0, 5000])[1])
-        if (max_lines and lines > max_lines) or (max_chars and chars > max_chars):   # 0 = off
-            warn(f"wiki/handoff.md is too long ({lines} lines, {chars} characters; limit {max_lines}, {max_chars}): "
-                 "rewrite it as the current state only")
+        blocks = handoff_blocks.parse(text)[1]
+        if blocks:   # one block per terminal (kit 0.9): the limits apply to each block
+            info("handoff blocks: " + ", ".join(f"{b.heading[3:]} ({b.updated or 'no date'})" for b in blocks))
+        for over in handoff_blocks.too_long(text, max_lines, max_chars):   # 0 = off
+            warn(f"handoff too long: {over} (limit {max_lines}, {max_chars}): rewrite it as the current state only")
     else:
         warn("wiki/handoff.md missing")
     tasks = read(WIKI / "tasks.md")

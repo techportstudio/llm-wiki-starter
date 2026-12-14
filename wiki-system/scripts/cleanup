@@ -2,6 +2,7 @@
 # Monthly maintenance. Report-only unless --apply is given.
 #   - lists log entries older than 30 days (--apply moves them to wiki/archive/, nothing deleted)
 #   - lists done tasks older than 30 days (--apply moves them to wiki/archive/, nothing deleted)
+#   - lists stale handoff blocks (--apply moves them to wiki/archive/handoff-blocks.md, nothing deleted)
 #   - flags pages not updated for 90 days (for review; age is not proof of error)
 #   - checks secret exclusion (wiki-system/scripts/setup-security)
 #   - rebuilds the page lists in wiki/index.md (--apply)
@@ -15,18 +16,19 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; cd "$ROOT"
 APPLY=""
 for a in "$@"; do case "$a" in
   --apply) APPLY="--apply" ;;
-  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "unknown option: $a" >&2; exit 1 ;;
 esac; done
 echo "== Log archive =="; wiki-system/scripts/py wiki-system/scripts/lint --archive-log $APPLY
 echo; echo "== Done tasks =="; wiki-system/scripts/py wiki-system/scripts/task archive $APPLY
+echo; echo "== Handoff blocks =="; wiki-system/scripts/py wiki-system/scripts/lint --archive-handoff $APPLY
 echo; echo "== Stale pages =="; wiki-system/scripts/py wiki-system/scripts/lint --stale-only
 echo; echo "== Secrets =="; wiki-system/scripts/setup-security || true
 echo; echo "== Index =="; wiki-system/scripts/py wiki-system/scripts/build-index $APPLY
 if [ -z "$APPLY" ]; then
   echo; echo "Report only. Re-run with --apply after owner review."
 else
-  printf '\n## [%s] lint | Monthly cleanup | wiki-system/scripts/cleanup\n- Ran wiki-system/scripts/cleanup --apply: old log entries and done tasks moved to wiki/archive/.\n' \
+  printf '\n## [%s] lint | Monthly cleanup | wiki-system/scripts/cleanup\n- Ran wiki-system/scripts/cleanup --apply: old log entries, done tasks and stale handoff blocks moved to wiki/archive/.\n' \
     "$(date +%Y-%m-%d)" >> wiki/log.md
   if grep -lq '^_Summary pending:' wiki/archive/*.md 2>/dev/null; then
     echo; echo "Next: summarize the archive files marked '_Summary pending' (3-5 lines each)."

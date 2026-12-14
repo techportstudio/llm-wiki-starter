@@ -3,6 +3,22 @@
 What changed in each version of the kit. This file is for the kit itself and is not copied
 into projects. To bring a project up to date, run `scripts/upgrade-project` (`--help` explains it).
 
+## 0.9.0 (2026-12-14)
+**One handoff block per terminal.** When several terminals work on one project at once (for
+example a terminal host that runs Claude Code and Gemini side by side), each keeps its own
+block in `wiki/handoff.md`: `## <tool> (<terminal>)` with a `- Updated: YYYY-MM-DD` line. The
+terminal name comes from `LLM_WIKI_TERMINAL`; without it everything works as in 0.8.
+- **Session start** shows this terminal's block first and in full, other current blocks after
+  it, and blocks older than `handoff_stale_days` (default 7) as one line.
+- **Unrecorded work is tracked per terminal**: only a change to this terminal's own block records
+  its work; another terminal's handoff update no longer hides it. Notes are kept per terminal.
+- **Size limits apply to each block** (start hook, lint, doctor); doctor lists the blocks.
+- **cleanup --apply** moves blocks older than `handoff_stale_days` to `wiki/archive/handoff-blocks.md`.
+- New: `wiki-system/scripts/handoff_blocks.py` (shared reader), `tests/blocks.sh`.
+- **Fixes**: the agent guard no longer blocks work on the kit repository itself (recognised by
+  `.kit/MAINTAINING.md` and its unfilled `config.yaml`; projects stay guarded); upgrade-project
+  works when the kit folder is a git worktree.
+
 ## 0.8.0 (2026-12-14)
 **The memory never interrupts project work.** The kit is a memory helper: it guards only the
 memory (`wiki/`, `raw/`, `wiki-system/`) and never blocks, slows or changes the project's own

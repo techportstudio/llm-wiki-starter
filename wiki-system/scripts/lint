@@ -6,6 +6,9 @@ Usage: wiki-system/scripts/lint                     full report (exit 1 if error
        wiki-system/scripts/lint --archive-log [--apply]
                                         list (or move to wiki/archive/) log entries
                                         older than log_archive_after_days
+       wiki-system/scripts/lint --archive-handoff [--apply]
+                                        list (or move to wiki/archive/handoff-blocks.md)
+                                        handoff blocks older than handoff_stale_days
 """
 import datetime as dt
 import os
@@ -14,6 +17,10 @@ import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+
+sys.dont_write_bytecode = True   # importing handoff_blocks must not leave __pycache__ in the project
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import handoff_blocks  # noqa: E402  (kit 0.9: one handoff block per terminal)
 
 ROOT = Path(__file__).resolve().parents[2]
 WIKI = ROOT / "wiki"
@@ -136,6 +143,41 @@ def archive_log(apply):
     print("  Moved to wiki/archive/ (nothing deleted).")
 
 
+def archive_handoff(apply):
+    days = cfg("handoff_stale_days", 7)
+    if not days:
+        print("  Handoff block archiving is off (handoff_stale_days: 0).")
+        return
+    handoff = WIKI / "handoff.md"
+    if not handoff.exists():
+        print("  No wiki/handoff.md.")
+        return
+    pre, bs = handoff_blocks.parse(handoff.read_text(encoding="utf-8", errors="replace"))
+    if not bs:
+        print(f"  No handoff blocks older than {days} days.")
+        return
+    old = [b for b in bs if b.stale(days, TODAY)]
+    keep = [b for b in bs if not b.stale(days, TODAY)]
+    if not old:
+        print(f"  No handoff blocks older than {days} days.")
+        return
+    print(f"  {len(old)} handoff block(s) older than {days} days:")
+    for b in old:
+        print(f"    - {b.heading[3:]} (last updated {b.updated})")
+    if not apply:
+        return
+    (WIKI / "archive").mkdir(exist_ok=True)
+    dest = WIKI / "archive" / "handoff-blocks.md"
+    mark_summary_pending(dest, "# Handoff blocks archive", len(old), "handoff block(s)")
+    with dest.open("a", encoding="utf-8") as fh:
+        for b in old:
+            body_text = b.body.rstrip() + "\n" if b.body.strip() else ""
+            fh.write(f"{b.heading}\n- Archived {TODAY} from wiki/handoff.md\n{body_text}\n")
+    parts = ([pre] if pre.strip() else []) + [b.text for b in keep]
+    handoff.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
+    print("  Moved to wiki/archive/handoff-blocks.md (nothing deleted).")
+
+
 LOG_TYPES = "ingest|query|lint|decision|change|handoff|setup"
 NOTES = []
 
@@ -249,13 +291,18 @@ def entry_checks(warns):
         warns.append(f"wiki/tasks.md: {t} used more than once")
     no_by(warns, "wiki/tasks.md", task_no_by)
 
-    # 4. Handoff size
+    # 4. Handoff size (per block when wiki/handoff.md has per-terminal blocks; kit 0.9)
     text = re.sub(r"\A---\n.*?\n---\n", "", page("handoff.md"), flags=re.S).strip()
-    h_lines, h_chars = len([l for l in text.splitlines() if l.strip()]), len(text)
     max_lines, max_chars = cfg("handoff_max_lines", 40), cfg("handoff_max_chars", 5000)
-    if (max_lines and h_lines > max_lines) or (max_chars and h_chars > max_chars):   # 0 = off
-        warns.append(f"wiki/handoff.md: {h_lines} lines, {h_chars} characters (limit {max_lines}, {max_chars}). "
+    for over in handoff_blocks.too_long(text, max_lines, max_chars):   # 0 = off
+        prefix = "" if over.startswith("wiki/handoff.md:") else "wiki/handoff.md: block "
+        warns.append(f"{prefix}{over} (limit {max_lines}, {max_chars}). "
                      "Rewrite it as the current state only; the log and git keep the history.")
+    stale_days = cfg("handoff_stale_days", 7)
+    for b in handoff_blocks.parse(text)[1]:
+        if b.stale(stale_days, TODAY):
+            NOTES.append(f"wiki/handoff.md: block '{b.heading[3:]}' last updated {b.updated}; "
+                         "cleanup --apply moves it to wiki/archive/handoff-blocks.md")
 
     # 5. Log (committed headings cannot change: the commit guard keeps them, so they are counted once)
     log_no_by, legacy = [], 0
@@ -373,7 +420,7 @@ def full():
         t = p.read_text(errors="replace")
         r = rel(p)
         n = len(t.splitlines())
-        if n > MAX_PAGE and r != "wiki/log.md":   # the log is append-only; cleanup archives it
+        if n > MAX_PAGE and r != "wiki/log.md" and not (r == "wiki/handoff.md" and handoff_blocks.parse(t)[1]):
             errors.append(f"{r}: {n} lines (limit {MAX_PAGE}). Propose a split.")
         fm = front(t)
         if p.parent == WIKI or p.parent.name in ("topics", "sources"):
@@ -458,5 +505,7 @@ if __name__ == "__main__":
         stale_report()
     elif "--archive-log" in args:
         archive_log("--apply" in args)
+    elif "--archive-handoff" in args:
+        archive_handoff("--apply" in args)
     else:
         sys.exit(full())
