@@ -3,13 +3,21 @@
 
 Usage: wiki-system/scripts/search WORDS... [-n N]
   -n N             show at most N pages (default 8)
-Pages matching more of the words rank first; matches in titles and headings count more.
+Pages matching more of the words rank first; decisions, tasks, overview and topics rank
+above the log and archive; matches in titles, headings and simple word forms count too.
 """
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
+SUFFIXES = (
+    "izations", "ations", "ization", "ation",
+    "ments", "ions", "ment", "ing", "ion",
+    "ize", "ise", "es", "ed", "ly", "s",
+)
+HIGH_PAGES = {"wiki/decisions.md", "wiki/tasks.md", "wiki/overview.md"}
 
 
 def files(base, label):
@@ -18,25 +26,69 @@ def files(base, label):
             yield label, base, p
 
 
-def score(path, text, terms):
+def stem(word):
+    w = word.casefold()
+    for suf in SUFFIXES:
+        if w.endswith(suf) and len(w) - len(suf) >= 4:
+            return w[:-len(suf)]
+    return w
+
+
+def page_weight(rel):
+    if rel == "wiki/log.md" or rel.startswith("wiki/archive/"):
+        return 0.3
+    if rel in HIGH_PAGES or rel.startswith("wiki/topics/"):
+        return 1.5
+    return 1.0
+
+
+def match_count(low, words, word_stems, term, term_stem):
+    if not WORD_RE.fullmatch(term):
+        return low.count(term)
+    count = 0
+    use_stem = len(term_stem) >= 4
+    for w, ws in zip(words, word_stems):
+        if term in w or (use_stem and ws == term_stem):
+            count += 1
+    return count
+
+
+def score(path, text, terms, rel):
     lines = text.splitlines()
     hits, total, matched = [], 0, set()
+    term_stems = [(t, stem(t)) for t in terms]
     name = path.stem.casefold()
-    for t in terms:
-        if t in name:
+    nwords = WORD_RE.findall(name)
+    nstems = [stem(w) for w in nwords]
+    for t, ts in term_stems:
+        if match_count(name, nwords, nstems, t, ts):
             total += 5
             matched.add(t)
+    section = ""
+    first_section = ""
     for no, line in enumerate(lines, 1):
+        if line.startswith("## "):
+            section = line.strip()[:80]
         low = line.casefold()
-        found = [t for t in terms if t in low]
+        words = WORD_RE.findall(low)
+        wstems = [stem(w) for w in words]
+        found, count = [], 0
+        for t, ts in term_stems:
+            c = match_count(low, words, wstems, t, ts)
+            if c:
+                found.append(t)
+                count += c
         if not found:
             continue
+        if not first_section and section:
+            first_section = section
         weight = 3 if line.startswith("#") or low.startswith("title:") else 1
-        total += weight * sum(low.count(t) for t in found)
+        total += weight * count
         matched.update(found)
-        hits.append((len(set(found)), no, line.strip()))
+        hits.append((len(set(found)), no, line.strip(), section))
     hits.sort(key=lambda h: (-h[0], h[1]))
-    return len(matched), total, hits[:3]
+    top_section = hits[0][3] if hits and hits[0][3] else first_section
+    return len(matched), total * page_weight(rel), top_section, hits[:3]
 
 
 def main(args):
@@ -56,16 +108,20 @@ def main(args):
     sources = list(files(ROOT / "wiki", "project"))
     results = []
     for label, base, p in sources:
-        n, s, hits = score(p, p.read_text(encoding="utf-8", errors="replace"), terms)
+        rel = p.relative_to(base.parent).as_posix()
+        n, s, section, hits = score(p, p.read_text(encoding="utf-8", errors="replace"), terms, rel)
         if n:
-            results.append((n, s, label, p.relative_to(base.parent).as_posix(), hits))
+            results.append((n, s, label, rel, section, hits))
     results.sort(key=lambda r: (-r[0], -r[1], r[3]))
     if not results:
         print(f"No pages match: {' '.join(terms)}")
         return 1
-    for n, s, label, rel, hits in results[:limit]:
-        print(f"{rel}  [{label}, {n}/{len(terms)} words]")
-        for _, no, line in hits:
+    for n, s, label, rel, section, hits in results[:limit]:
+        hdr = f"{rel}  [{label}, {n}/{len(terms)} words]"
+        if section:
+            hdr += f"  {section}"
+        print(hdr)
+        for _, no, line, _ in hits:
             print(f"   {no}: {line[:110]}")
     if len(results) > limit:
         print(f"({len(results) - limit} more pages; use -n to show more)")

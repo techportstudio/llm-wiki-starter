@@ -5,7 +5,8 @@ Usage: wiki-system/scripts/lint                     full report (exit 1 if error
        wiki-system/scripts/lint --stale-only        pages not updated for stale_flag_after_days
        wiki-system/scripts/lint --archive-log [--apply]
                                         list (or move to wiki/archive/) log entries
-                                        older than log_archive_after_days
+                                        older than log_archive_after_days or when
+                                        log exceeds log_archive_after_lines
        wiki-system/scripts/lint --archive-handoff [--apply]
                                         list (or move to wiki/archive/handoff-blocks.md)
                                         handoff blocks older than handoff_stale_days
@@ -45,6 +46,7 @@ def cfg(key, default):
 MAX_PAGE = cfg("max_page_lines", 150)
 MAX_RULES = cfg("max_rulebook_lines", 100)
 LOG_DAYS = cfg("log_archive_after_days", 30)
+LOG_LINES = cfg("log_archive_after_lines", 300)
 STALE_DAYS = cfg("stale_flag_after_days", 90)
 
 
@@ -116,7 +118,7 @@ def mark_summary_pending(dest, title, count, what):
 
 def archive_log(apply):
     log = WIKI / "log.md"
-    text = log.read_text()
+    text = log.read_text(encoding="utf-8", errors="replace")
     parts = re.split(r"(?m)^(?=## \[)", text)
     head, entries = parts[0], parts[1:]
     old, keep = [], []
@@ -124,10 +126,29 @@ def archive_log(apply):
         m = re.match(r"## \[(\d{4}-\d{2}-\d{2})\]", e)
         d = dt.date.fromisoformat(m.group(1)) if m else TODAY
         (old if (TODAY - d).days > LOG_DAYS else keep).append((d, e))
+    n_age = len(old)
+    head_lines = len(head.splitlines())
+    keep_lines = sum(len(e.splitlines()) for _, e in keep)
+    total_lines = len(text.splitlines())
+    keep_limit = 150 if LOG_LINES >= 300 else max(1, LOG_LINES // 2)
+    n_size = 0
+    if LOG_LINES and head_lines + keep_lines > LOG_LINES:
+        while keep and keep_lines > keep_limit:
+            d, e = keep.pop(0)
+            old.append((d, e))
+            keep_lines -= len(e.splitlines())
+            n_size += 1
     if not old:
-        print(f"  No log entries older than {LOG_DAYS} days.")
+        print(f"  No log entries older than {LOG_DAYS} days (log is {total_lines} lines, limit {LOG_LINES}).")
         return
-    print(f"  {len(old)} log entr{'y' if len(old) == 1 else 'ies'} older than {LOG_DAYS} days.")
+    if n_age and n_size:
+        print(f"  {len(old)} log entries to archive ({n_age} older than {LOG_DAYS} days, "
+              f"{n_size} oldest to bring log under {LOG_LINES} lines).")
+    elif n_size:
+        print(f"  {n_size} oldest log entr{'y' if n_size == 1 else 'ies'} to archive "
+              f"(log has {total_lines} lines, limit {LOG_LINES}; keeping at most {keep_limit} lines of entries).")
+    else:
+        print(f"  {len(old)} log entr{'y' if len(old) == 1 else 'ies'} older than {LOG_DAYS} days.")
     if not apply:
         return
     by_year = {}
@@ -137,9 +158,9 @@ def archive_log(apply):
     for year, es in by_year.items():
         dest = WIKI / "archive" / f"log-{year}.md"
         mark_summary_pending(dest, f"# Log archive {year}", len(es), "log entries")
-        with dest.open("a") as fh:
+        with dest.open("a", encoding="utf-8") as fh:
             fh.write("".join(x if x.endswith("\n") else x + "\n" for x in es))
-    log.write_text(head + "".join(e for _, e in keep))
+    log.write_text(head + "".join(e for _, e in keep), encoding="utf-8")
     print("  Moved to wiki/archive/ (nothing deleted).")
 
 

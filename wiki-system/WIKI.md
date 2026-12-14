@@ -63,8 +63,8 @@ Claude Code loads steps 1-3 at session start only when started in the project fo
 1. Start at `wiki/index.md`, then open the relevant pages.
 2. Follow source links when a claim is consequential, disputed or time-sensitive.
 3. Separate source-backed facts, interpretations and open questions. Cite pages and sources.
-4. A good answer (a comparison, an analysis) should not stay in the chat: ask the owner, save
-   it as a comparison or synthesis page, log it as a query. If it would help other projects
+4. A good answer (a comparison, an analysis) should not stay in the chat: save it as a comparison
+   or synthesis page without asking, log it as a query, tell the owner in one line. If it would help other projects
    too, also add a lesson with `shareable: yes` in `wiki/lessons.md` pointing to it.
 
 ## Lint (periodically and after large ingests)
@@ -76,15 +76,15 @@ it. Monthly: `wiki-system/scripts/cleanup`, `--apply` after owner OK. Age alone 
 ## Session end, model switch, tasks
 Overwrite `wiki/handoff.md` (current state only, never dated entries; under 40 lines): done, pending,
 verified versus not yet tested, flags, files touched. Append a `handoff` entry to `wiki/log.md`.
-The memory never interrupts project work: hooks only note unrecorded work for the next start.
+The memory never interrupts project work: hooks only note unrecorded work and local checkpoints for the next start.
 Several terminals: one block each, `## <tool> (<terminal $LLM_WIKI_TERMINAL>)` + `- Updated: <date>`; edit only yours.
 Commit (and push) before switching computers, pull before starting. Tasks: `wiki-system/scripts/task add|done|list --by "<tool> (<model>)"`.
 
 ## Session review (with the handoff)
 The log scrolls out of view in days, so knowledge does not live there. When a task is done,
-check the session for lasting owner decisions (draft `D-`), lessons (draft `L-`), and lines in
-`wiki/overview.md` or `wiki/brief.md` that are now wrong. List all drafts in one message, ask
-once "Save these?", and write only what the owner confirms. Nothing found: no question.
+check the session for lasting owner decisions (draft `D-`), lessons (`L-`), and lines in
+`wiki/overview.md` or `wiki/brief.md` that are now wrong. Save lessons and fix those lines without
+asking and list them in one line; ask once "Save these?" only for decisions. Nothing: no question.
 
 ## Decisions (ask first, confirm scope)
 A one-off instruction ("not white here") or a feature built is not a decision; a lasting rule
