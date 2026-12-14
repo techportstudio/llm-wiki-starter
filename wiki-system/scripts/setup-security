@@ -21,7 +21,7 @@ echo "Security check: $ROOT ($(date +%Y-%m-%d))"
 
 echo "1. Ignore rules"
 for p in .env .env.local secrets/x.txt raw/private/x.pdf id.pem; do
-  if [ -d .git ] && command -v git >/dev/null; then
+  if [ -e .git ] && command -v git >/dev/null; then
     if git check-ignore -q "$p"; then ok "$p is ignored (tested with git check-ignore)"
     else warn "$p is NOT ignored"; fi
   else
@@ -32,14 +32,19 @@ for p in .env .env.local secrets/x.txt raw/private/x.pdf id.pem; do
       || warn "$p not found in .gitignore"
   fi
 done
-if [ -d .git ] && git ls-files --error-unmatch .env >/dev/null 2>&1; then
+if [ -e .git ] && git ls-files --error-unmatch .env >/dev/null 2>&1; then
   warn ".env is TRACKED by Git. Follow rules/incident.md."
 fi
 
 echo "2. Secret pattern scan (basic patterns, not a full scanner)"
 pattern='(AKIA[0-9A-Z]{16}|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
-hits=$(grep -rIlE "$pattern" --exclude-dir=.git --exclude-dir=node_modules --exclude=.env \
-       --exclude=setup-security --exclude=pre-commit . 2>/dev/null || true)
+if [ -e .git ] && command -v git >/dev/null; then   # tracked and new files only: ignored folders (.venv, app data) are not committed
+  hits=$(git ls-files -z -co --exclude-standard | grep -zvE '(^|/)(\.env|setup-security|pre-commit)$' \
+         | xargs -0 -r grep -sIlE -e "$pattern" -- 2>/dev/null || true)
+else
+  hits=$(grep -rIlE "$pattern" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv \
+         --exclude-dir=venv --exclude=.env --exclude=setup-security --exclude=pre-commit . 2>/dev/null || true)
+fi
 if [ -n "$hits" ]; then
   while IFS= read -r h; do warn "possible secret in $h (value not shown)"; done <<< "$hits"
 else ok "no matches in tracked folders"; fi
@@ -47,16 +52,17 @@ if command -v gitleaks >/dev/null; then info "gitleaks found; consider: gitleaks
 else info "no dedicated scanner (e.g. gitleaks) installed"; fi
 
 echo "3. Pre-commit hook"
-if [ -d .git ]; then
+if [ -e .git ]; then
+  HOOK="$(git rev-parse --git-path hooks 2>/dev/null || echo .git/hooks)/pre-commit"   # worktrees keep hooks in the main repository
   if [ "$INSTALL" -eq 1 ]; then
-    if [ -e .git/hooks/pre-commit ] && ! cmp -s .git/hooks/pre-commit wiki-system/scripts/hooks/pre-commit; then
-      warn "a different .git/hooks/pre-commit exists; not overwritten"
+    if [ -e "$HOOK" ] && ! cmp -s "$HOOK" wiki-system/scripts/hooks/pre-commit; then
+      warn "a different $HOOK exists; not overwritten"
     else
-      cp wiki-system/scripts/hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
-      ok "installed .git/hooks/pre-commit"
+      cp wiki-system/scripts/hooks/pre-commit "$HOOK" && chmod +x "$HOOK"
+      ok "installed $HOOK"
     fi
   fi
-  if cmp -s .git/hooks/pre-commit wiki-system/scripts/hooks/pre-commit 2>/dev/null; then
+  if cmp -s "$HOOK" wiki-system/scripts/hooks/pre-commit 2>/dev/null; then
     ok "kit pre-commit hook installed (test it, then record in rules/controls.md)"
   else info "kit pre-commit hook not installed (use --install-pre-commit)"; fi
 else info "not a Git repository; pre-commit hook not applicable"; fi

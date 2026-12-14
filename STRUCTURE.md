@@ -2,14 +2,14 @@
 
 Every folder and file in the kit repository and in a project made with
 `scripts/new-project`, what each one is for, and how the AI uses them. Counted for kit
-version 0.6.3. All plain text: no images or large files.
+version 0.8.0. All plain text: no images or large files.
 
 ## Size
 
 | | Folders | Files | Size |
 |---|---|---|---|
-| **The kit repository** (this template, with its own tools and docs) | 27 | 70 | about 231 KB |
-| **A new project** made from it | 27 | 64 | about 114 KB |
+| **The kit repository** (this template, with its own tools and docs) | 27 | 71 | about 231 KB |
+| **A new project** made from it | 27 | 65 | about 114 KB |
 
 What a new project's 114 KB is made of:
 
@@ -122,7 +122,8 @@ my-project/
 | File | What it is for | Who writes it |
 |---|---|---|
 | `overview.md` | The project at a glance: what it is, stack, where code and files live, how to run it. Under 60 lines, only the current state: old lines are overwritten | AI |
-| `handoff.md` | Where the last session stopped: done, pending, flags, files touched. Rewritten each session | AI |
+| `brief.md` | What the owner wants: goal, requirements in the owner's words, limits, out of scope, and where they came from (an earlier chat or note). Loaded at every session start. Under 40 lines | AI after the owner's yes |
+| `handoff.md` | Where the last session stopped: done, pending, verified versus not yet tested, flags, files touched. Rewritten each session, followed by the session review (decisions and lessons, one yes from you) | AI |
 | `tasks.md` | Work items (`T-001`...), open and done | AI, `task` script |
 | `log.md` | Dated history; each heading names the tool and model | AI |
 | `index.md` | Catalog of every page: link, one-line summary, date, source count, grouped by type. The AI's map | AI, `build-index` |

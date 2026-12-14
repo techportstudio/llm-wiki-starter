@@ -3,6 +3,89 @@
 What changed in each version of the kit. This file is for the kit itself and is not copied
 into projects. To bring a project up to date, run `scripts/upgrade-project` (`--help` explains it).
 
+## 0.8.0 (2026-12-14)
+**The memory never interrupts project work.** The kit is a memory helper: it guards only the
+memory (`wiki/`, `raw/`, `wiki-system/`) and never blocks, slows or changes the project's own
+files, commits or workflow. Found on a real project: the commit guard blocked an ordinary
+CHANGELOG edit, the Stop hook forced extra turns, session start wrote skill copies.
+- **Commit guard checks only `wiki/` and `raw/`.** Before, removing a line like
+  `## [2026-12-01] ...` or `- [ ] T-001` from ANY project file (a CHANGELOG, a test) blocked the commit.
+- **Quiet by default** (`stop_hook: quiet` in `config.yaml`; a missing key means quiet): the
+  Stop hook never makes the agent continue; it only notes unrecorded work, and the next session
+  start shows it. `stop_hook: remind` brings back the in-session reminders.
+  New mode `session-memory note` for tools without a session-end event.
+- **Session start writes nothing into the project**: skill copies are only checked (run
+  `sync-skills` after the owner agrees); the search for `*.kit-new` skips `node_modules`, `.venv`.
+- **Secret check**: `.env.example` and `.env.<name>.example` in any folder are allowed; binary
+  files are not scanned. upgrade-project now also replaces the previous kit version's
+  `.git/hooks/pre-commit` (before, only pre-0.6.0 copies were recognised), also in git worktrees.
+- **Gemini (Antigravity CLI) hooks**: `.agents/hooks.json` + `wiki-system/scripts/hooks/agy-hook` give
+  Gemini the same memory at session start, the same memory guard (explicit allow/deny) and a
+  quiet note at the end of a turn. Tested with a real Antigravity CLI session.
+- **protect-paths guards only the memory**: the project's own `rules/` and `skills/` are free;
+  only a real commit that skips the hooks, or setting the owner override, is blocked (not a
+  command that merely mentions them); `cd DIR && rm raw/x` is understood as DIR's raw/.
+- **upgrade-project never edits the project's `.gitignore`**: backups are hidden through the
+  local `.git/info/exclude`.
+- **AGENTS.md template** keeps only memory lines (no project layout or `rules/` process rules).
+  Existing projects keep their own AGENTS.md.
+
+Also in 0.8.0 (tested as 0.7.1 on a real project: the memory hooks never ran, and once running
+they would have been fooled by app data and by any small edit to the handoff):
+- **Changed files come from git** (stop and end hooks): files in `.gitignore` (app data, `.venv`,
+  build output) no longer count as unrecorded work. Without git, the folder walk stays.
+- **Handoff size limit** (`handoff_max_lines` 40, `handoff_max_chars` 5000 in `config.yaml`): the
+  start hook warns and clips instead of cutting silently, the stop hook asks for a rewrite (a
+  one-line addition no longer counts as an update), lint and doctor warn.
+- **Hooks that never run are reported**: the start hook leaves `.claude/state/last-start`;
+  doctor warns when commits are newer than the last start, and says to start in the project folder.
+- **Several tools at once**: `WIKI.md` replaces "one tool at a time" with one handoff block per
+  tool or terminal, each overwritten only by its owner.
+- **Lint**: committed log headings in an older format are counted once in a note, since the
+  commit guard keeps them; only new headings warn.
+- **setup-security**: in a git repository it scans only files git does not ignore (no false
+  alarms from `.venv` packages); works in git worktrees; file names starting with `-` can no
+  longer hide a match.
+- Work committed during a session without a handoff update now counts as changed (git log since
+  the handoff), not only uncommitted files. The too-long reminder has its own 30-minute throttle.
+- `handoff_max_lines: 0` or `handoff_max_chars: 0` turns that limit off. The start hook shows the
+  handoff up to the line limit. Doctor warns about hooks that never ran only when Claude Code
+  did recent work (AI-Tool trailers), and no longer crashes without `wiki/handoff.md`.
+
+## 0.7.0 (2026-12-11)
+Real projects showed that the AI keeps the handoff current (the one step a hook enforces) and
+skips the rest: decisions and lessons ended up only in the log, which scrolls out of view,
+and requirements given in an earlier chat never reached the wiki. This version makes the
+memory that matters load at every start and gives it one moment to be saved.
+- **`wiki/brief.md`** (new): the owner's goal, requirements in their words, limits, out of
+  scope, and where they came from (an earlier chat, note or document). Loaded at every session
+  start; an empty brief tells the AI to ask the owner. Upgrades add it to existing projects.
+- **Session start loads more** (Claude Code hook): the brief, the `active` decisions with
+  their scope, and the git branch and uncommitted files, from git itself rather than the
+  handoff's own words. The reading order in `WIKI.md` and `AGENTS.md` says the same.
+- **Session review**: before the handoff, the AI lists draft decisions, lessons and overview
+  or brief fixes and asks the owner once to save them. The Stop hook and
+  `prompts/handoff.md` ask for it; the handoff also records verified versus not yet tested.
+- **Chat-only sessions**: decisions and requirements are often settled in conversation with
+  no file changed, so the handoff reminder never fired. After `chat_review_after_messages`
+  owner messages (new in `config.yaml`, default 8, 0 = off) with nothing saved to the memory,
+  the Stop hook asks once per session to check the chat; the AI stays silent if there is
+  nothing. Task notifications and tool results are not counted as owner messages.
+- **Shorter decisions**: five required lines (Date and Status, By, Decision, Scope, the owner's
+  words); `Applies to` merged into `Scope: specific: ...`; the rest optional. Lint follows.
+- **Log type `change`** for code or content built, fixed or tested; `decision` is kept for
+  recorded `D-` entries.
+- **Lint**: `shareable: never` is valid (keeps a lesson inside the project); `wiki/log.md` is
+  not held to the 150-line page limit (it is append-only; cleanup archives it); a topic page
+  without source links is flagged only for entity and concept pages, not comparisons or
+  syntheses.
+- `new-project` next steps start with the first session filling the brief.
+- Existing projects: `upgrade-project` adds `wiki/brief.md`; the new decisions, lessons,
+  log, handoff and index templates arrive as `.kit-new` next to the project's own pages.
+  Decisions in the old format (`Scope: specific` plus `Applies to:`) are still read.
+- The handoff hooks ignore memory pages saved after the handoff (the session review), so
+  saving decisions no longer reports a missing handoff.
+
 ## 0.6.3 (2026-12-10)
 - Removed the empty `engines/` and `examples/` folders from new projects: nothing used them.
   `providers/` (services stay off until approved), `output/` and `src/` stay. Existing

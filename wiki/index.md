@@ -10,8 +10,9 @@ rebuild that part with `wiki-system/scripts/build-index --apply`.
 
 ## Core pages
 - [Overview](overview.md): the project at a glance; read it first
+- [Brief](brief.md): the owner's goal, requirements and limits
 - [Status](status.md): current state and pending owner decisions
-- [Log](log.md): dated record of ingests, queries, lint runs and decisions
+- [Log](log.md): dated record of ingests, queries, changes, lint runs and decisions
 - [Sources](sources.md): registry of every source in `raw/`
 - [Decisions](decisions.md): decisions with reasons and dates
 - [Lessons](lessons.md): what worked and what did not

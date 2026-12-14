@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -135,7 +136,8 @@ def archive_log(apply):
     print("  Moved to wiki/archive/ (nothing deleted).")
 
 
-LOG_TYPES = "ingest|query|lint|decision|handoff|setup"
+LOG_TYPES = "ingest|query|lint|decision|change|handoff|setup"
+NOTES = []
 
 
 def blocks(text, prefix):
@@ -195,7 +197,7 @@ def entry_checks(warns):
     ids = [d for d, _, _ in ds]
     for did, title, b in ds:
         where = f"wiki/decisions.md {did}"
-        missing = [n for n in ("Date", "Status", "Decision", "Scope", "Applies to", "Owner's words")
+        missing = [n for n in ("Date", "Status", "Decision", "Scope", "Owner's words")
                    if not field(b, n)]
         if missing:
             warns.append(f"{where}: missing {', '.join(missing)} (ask the owner; never invent)")
@@ -224,8 +226,8 @@ def entry_checks(warns):
         if tag and tag.upper() not in ("VERIFIED", "GUESSED"):
             warns.append(f"{where}: tag '{tag}' is not VERIFIED or GUESSED")
         sh = field(b, "shareable") or ""
-        if sh and sh.lower() not in ("yes", "no"):
-            warns.append(f"{where}: shareable '{sh}' is not yes or no")
+        if sh and sh.lower() not in ("yes", "no", "never"):
+            warns.append(f"{where}: shareable '{sh}' is not yes, no or never")
         if not title:
             warns.append(f"{where}: no title after '|'")
     for l in sorted({l for l in lids if lids.count(l) > 1}):
@@ -247,17 +249,37 @@ def entry_checks(warns):
         warns.append(f"wiki/tasks.md: {t} used more than once")
     no_by(warns, "wiki/tasks.md", task_no_by)
 
-    # 4. Log
-    log_no_by = []
+    # 4. Handoff size
+    text = re.sub(r"\A---\n.*?\n---\n", "", page("handoff.md"), flags=re.S).strip()
+    h_lines, h_chars = len([l for l in text.splitlines() if l.strip()]), len(text)
+    max_lines, max_chars = cfg("handoff_max_lines", 40), cfg("handoff_max_chars", 5000)
+    if (max_lines and h_lines > max_lines) or (max_chars and h_chars > max_chars):   # 0 = off
+        warns.append(f"wiki/handoff.md: {h_lines} lines, {h_chars} characters (limit {max_lines}, {max_chars}). "
+                     "Rewrite it as the current state only; the log and git keep the history.")
+
+    # 5. Log (committed headings cannot change: the commit guard keeps them, so they are counted once)
+    log_no_by, legacy = [], 0
+    try:
+        committed = Counter(subprocess.run(["git", "show", "HEAD:wiki/log.md"], cwd=ROOT, capture_output=True,
+                                           text=True, timeout=10).stdout.splitlines())
+    except (OSError, subprocess.TimeoutExpired):
+        committed = Counter()
     for line in page("log.md").splitlines():
         if re.match(r"^## \[\d{4}-\d{2}-\d{2}\] ", line) and "{{" not in line and line.count(" | ") < 2:
             log_no_by.append(line[3:15])
         if line.startswith("## ") and "{{" not in line and not re.match(
                 rf"^## \[\d{{4}}-\d{{2}}-\d{{2}}\] ({LOG_TYPES}) \| \S", line):
+            if committed[line] > 0:
+                committed[line] -= 1
+                legacy += 1
+                continue
             warns.append(f"wiki/log.md: heading not in '## [YYYY-MM-DD] <{LOG_TYPES}> | title | tool (model)' format: {line[:60]}")
     if log_no_by:
         warns.append(f"wiki/log.md: {len(log_no_by)} heading(s) without '| <tool> (<model>)' at the end, "
                      f"first {log_no_by[0]}. Older ones may stay as they are; never guess.")
+    if legacy:
+        NOTES.append(f"wiki/log.md: {legacy} committed heading(s) in an older format stay as they are "
+                     "(the commit guard keeps log headings); new headings follow the format.")
 
     # 5. Catalog
     header, rows = table_rows(page("catalog.md"))
@@ -334,6 +356,11 @@ def full():
         warns.append("wiki/overview.md is over 60 lines: keep only the current state; overwrite old lines, "
                      "move details to topic pages.")
 
+    br = WIKI / "brief.md"
+    if br.exists() and len(br.read_text(errors="replace").splitlines()) > 40:
+        warns.append("wiki/brief.md is over 40 lines: keep the goal, requirements and limits short; "
+                     "move details to topic pages.")
+
     page_no_by = []
 
     no_summary = []
@@ -346,7 +373,7 @@ def full():
         t = p.read_text(errors="replace")
         r = rel(p)
         n = len(t.splitlines())
-        if n > MAX_PAGE:
+        if n > MAX_PAGE and r != "wiki/log.md":   # the log is append-only; cleanup archives it
             errors.append(f"{r}: {n} lines (limit {MAX_PAGE}). Propose a split.")
         fm = front(t)
         if p.parent == WIKI or p.parent.name in ("topics", "sources"):
@@ -369,7 +396,7 @@ def full():
         key = re.sub(r"[^a-z0-9]", "", (fm.get("title") or p.stem).lower())
         if p.parent.name == "topics":
             titles.setdefault(key, []).append(r)
-            if "../sources/" not in t:
+            if "../sources/" not in t and (fm.get("type") or "").split()[:1] in ([], ["entity"], ["concept"]):
                 warns.append(f"{r}: topic page has no source links.")
             in_facts = False
             for line in t.splitlines():
@@ -394,7 +421,7 @@ def full():
             warns.append(f"possible duplicate topics: {', '.join(rs)}")
     for p, count in inbound.items():
         pr = Path(p)
-        if count == 0 and pr.name not in ("index.md", "log.md") and pr.parent.name != "proposals":
+        if count == 0 and pr.name not in ("index.md", "log.md", "brief.md") and pr.parent.name != "proposals":
             warns.append(f"{rel(pr)}: orphan page (no links point to it).")
 
     raw = ROOT / "raw"
@@ -414,6 +441,8 @@ def full():
         print(f"  ERROR {e}")
     for w in warns:
         print(f"  WARN  {w}")
+    for n in NOTES:
+        print(f"  NOTE  {n}")
     print("\nStale pages:")
     stale_report()
     print("\nLint proposes repairs only. Record accepted fixes in wiki/log.md.")

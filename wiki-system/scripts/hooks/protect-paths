@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook: keeps agents from changing protected files or deleting memory.
+"""PreToolUse hook: guards project memory and .env files without getting in the way of project work.
 
-On by default in .claude/settings.json (since kit 0.5.1). Reads the tool call as JSON on
-stdin; exit code 2 blocks the call and shows the message to the agent. Blocks:
-  - edits to wiki-system/ (kit files: only kit upgrades change them), rules/, skills/, .env, and to existing files in raw/ (new raw/ files are fine);
-  - edits of wiki pages that remove an entry: a decision (## D-0001), lesson (## L-0001),
+Used by Claude Code (.claude/settings.json) and Antigravity CLI (.agents/hooks.json via agy-hook).
+Reads the tool call as JSON on stdin; exit code 2 blocks the call and shows the message on stderr.
+Blocks only memory and secrets:
+  - edits to wiki-system/ (kit files: only kit upgrades change them);
+  - edits to existing files in raw/ (adding a brand-new raw/ file is allowed);
+  - edits to .env files anywhere in the project (any *.env.example anywhere is allowed);
+  - edits of wiki/ pages that remove an entry: a decision (## D-0001), lesson (## L-0001),
     task (T-001), source row (| SRC-0001) or log heading (## [YYYY-MM-DD] ...);
-  - shell commands that skip or override the commit guard (--no-verify,
-    WIKI_GUARD_OWNER_OK) or delete the project's own wiki/ or raw/ (rm, git rm); a folder
-    named raw/ or wiki/ inside the code (src/assets/raw/) is the project's and stays free.
-Other tools (Codex, Gemini) have no such hook; the pre-commit guard covers them at commit.
+  - shell commands that run 'git commit' with --no-verify/-n, set WIKI_GUARD_OWNER_OK,
+    or delete the project's own wiki/ or raw/ (rm, git rm), tracking 'cd' so folders named
+    raw/ or wiki/ inside project code (src/assets/raw/, cd src && rm raw/x) stay free.
+Project files (rules/, skills/, src/, CHANGELOG.md, etc.) are never blocked.
 """
 import json
 import os
@@ -17,9 +20,20 @@ import re
 import shlex
 import sys
 
-PROTECTED = ("wiki-system/", "rules/", "skills/", "raw/")
 KEYS = [re.compile(p, re.M) for p in (r"^## (D-\d+)\b", r"^## (L-\d+)\b", r"^- \[[ x]\] (T-\d+)\b",
                                        r"^\|\s*(SRC-\d+)\s*\|", r"^(## \[\d{4}-\d{2}-\d{2}\] .*?)\s*$")]
+
+GIT_GLOBAL_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
+                  "--super-prefix", "--config-env", "--exec-path"}
+COMMIT_VALUE_OPTS = {"-m", "--message", "-F", "--file", "-C", "--reuse-message",
+                     "-c", "--reedit-message", "--author", "--date", "-t", "--template",
+                     "--cleanup", "--fixup", "--squash", "--trailer", "--pathspec-from-file"}
+COMMIT_SHORT_VALUE = set("mFCct")
+SUDO_VALUE_OPTS = {"-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U"}
+ENV_VALUE_OPTS = {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}
+ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
+OVERRIDE_ASSIGN_RE = re.compile(r"^WIKI_GUARD_OWNER_OK\+?=")
+OVERRIDE_EXPORT_RE = re.compile(r"^WIKI_GUARD_OWNER_OK(\+?=|$)")
 
 
 def keys(text):
@@ -29,30 +43,294 @@ def keys(text):
     return out
 
 
-def deletes_memory(cmd, cwd, root):
-    """True if an rm / git rm targets the project's own wiki/ or raw/ (not src/assets/raw/)."""
-    for part in re.split(r"[;&|\n]+", cmd):
-        try:
-            words = shlex.split(part)
-        except ValueError:
-            words = part.split()
-        while words and (words[0] == "sudo" or re.match(r"^\w+=", words[0])):
-            words = words[1:]
-        if words[:2] == ["git", "rm"]:
-            args = words[2:]
-        elif words[:1] == ["rm"]:
-            args = words[1:]
-        else:
+def is_env_secret(rel):
+    base = rel.rsplit("/", 1)[-1].lower()
+    if base.endswith(".env.example") or (base.startswith(".env.") and base.endswith(".example")):
+        return False
+    return base == ".env" or base.startswith(".env.") or base.endswith(".env")
+
+
+def expand_vars(val, root):
+    return val.replace("${CLAUDE_PROJECT_DIR}", root).replace("$CLAUDE_PROJECT_DIR", root)
+
+
+def safe_relpath(full, root):
+    try:
+        return os.path.relpath(full, root).replace(os.sep, "/")
+    except ValueError:
+        return ""
+
+
+def split_commands(cmd):
+    """Split a shell command into segments plus '(' / ')' subshell markers, respecting quotes."""
+    parts, buf = [], []
+    quote = None
+    depth = 0
+    i, n = 0, len(cmd)
+    while i < n:
+        ch = cmd[i]
+        if quote == "'":
+            buf.append(ch)
+            if ch == "'":
+                quote = None
+            i += 1
             continue
-        for a in args:
-            if a.startswith("-"):
+        if quote == '"':
+            buf.append(ch)
+            if ch == "\\" and i + 1 < n:
+                buf.append(cmd[i + 1])
+                i += 2
                 continue
-            a = a.replace("${CLAUDE_PROJECT_DIR}", root).replace("$CLAUDE_PROJECT_DIR", root)
-            full = os.path.normpath(os.path.join(cwd, os.path.expanduser(a)))
-            rel = os.path.relpath(full, root).replace(os.sep, "/")
-            if rel in ("wiki", "raw", ".") or rel.startswith(("wiki/", "raw/")):
-                return True
+            if ch == '"':
+                quote = None
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            buf.append(ch)
+            buf.append(cmd[i + 1])
+            i += 2
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "(" and not "".join(buf).strip():
+            parts.append("(")
+            depth += 1
+            buf = []
+            i += 1
+            continue
+        if ch == ")" and depth > 0:
+            if "".join(buf).strip():
+                parts.append("".join(buf))
+            buf = []
+            parts.append(")")
+            depth -= 1
+            i += 1
+            continue
+        if ch in (";", "\n"):
+            if "".join(buf).strip():
+                parts.append("".join(buf))
+            buf = []
+            i += 1
+            continue
+        if ch == "|":
+            if "".join(buf).strip():
+                parts.append("".join(buf))
+            buf = []
+            i += 2 if i + 1 < n and cmd[i + 1] == "|" else 1
+            continue
+        if ch == "&":
+            if i + 1 < n and cmd[i + 1] == "&":
+                if "".join(buf).strip():
+                    parts.append("".join(buf))
+                buf = []
+                i += 2
+                continue
+            prev = cmd[i - 1] if i > 0 else ""
+            nxt = cmd[i + 1] if i + 1 < n else ""
+            if prev not in (">", "<") and nxt != ">":
+                if "".join(buf).strip():
+                    parts.append("".join(buf))
+                buf = []
+                i += 1
+                continue
+        buf.append(ch)
+        i += 1
+    if "".join(buf).strip():
+        parts.append("".join(buf))
+    return parts
+
+
+def tokenize(part):
+    try:
+        return shlex.split(part)
+    except ValueError:
+        return part.split()
+
+
+def strip_env_and_wrappers(words):
+    """Strip leading assignments and command wrappers; report if WIKI_GUARD_OWNER_OK is set."""
+    sets_override = False
+    i, n = 0, len(words)
+    while i < n:
+        w = words[i]
+        if ASSIGN_RE.match(w):
+            if OVERRIDE_ASSIGN_RE.match(w):
+                sets_override = True
+            i += 1
+            continue
+        base = os.path.basename(w)
+        if base == "sudo":
+            i += 1
+            while i < n and words[i].startswith("-"):
+                opt = words[i]
+                i += 1
+                if opt == "--":
+                    break
+                if opt in SUDO_VALUE_OPTS and i < n:
+                    i += 1
+            continue
+        if base == "env":
+            i += 1
+            while i < n and words[i].startswith("-"):
+                opt = words[i]
+                i += 1
+                if opt == "--":
+                    break
+                if opt in ENV_VALUE_OPTS and i < n:
+                    i += 1
+            continue
+        if base in ("command", "builtin", "nohup", "time", "exec"):
+            i += 1
+            while i < n and words[i].startswith("-"):
+                opt = words[i]
+                i += 1
+                if opt == "--":
+                    break
+            continue
+        break
+    rest = words[i:]
+    if rest and rest[0] in ("export", "declare", "typeset", "local", "readonly"):
+        for arg in rest[1:]:
+            if arg.startswith("-"):
+                continue
+            if OVERRIDE_EXPORT_RE.match(arg):
+                sets_override = True
+    return sets_override, rest
+
+
+def parse_git(words, cur, root):
+    """Return (subcmd, rest, git_cwd) for a git command, or (None, [], cur)."""
+    if not words or os.path.basename(words[0]) != "git":
+        return None, [], cur
+    git_cwd = cur
+    i, n = 1, len(words)
+    while i < n:
+        w = words[i]
+        if w == "-C" and i + 1 < n:
+            t = expand_vars(words[i + 1], root)
+            git_cwd = os.path.normpath(os.path.join(git_cwd, os.path.expanduser(t)))
+            i += 2
+            continue
+        if w.startswith("-C") and len(w) > 2:
+            t = expand_vars(w[2:], root)
+            git_cwd = os.path.normpath(os.path.join(git_cwd, os.path.expanduser(t)))
+            i += 1
+            continue
+        if w in GIT_GLOBAL_ARG:
+            i += 2
+            continue
+        if w.startswith("-"):
+            i += 1
+            continue
+        return w, words[i + 1:], git_cwd
+    return None, [], git_cwd
+
+
+def is_git_commit_no_verify(words, cur, root):
+    subcmd, rest, _ = parse_git(words, cur, root)
+    if subcmd != "commit":
+        return False
+    j, n = 0, len(rest)
+    while j < n:
+        w = rest[j]
+        if w == "--":
+            break
+        if w == "--no-verify" or w == "-n":
+            return True
+        if w in COMMIT_VALUE_OPTS:
+            j += 2
+            continue
+        if w.startswith("--"):
+            j += 1
+            continue
+        if w.startswith("-") and len(w) > 1:
+            for idx, ch in enumerate(w[1:], start=1):
+                if ch == "n":
+                    return True
+                if ch in COMMIT_SHORT_VALUE:
+                    if idx == len(w) - 1:
+                        j += 1
+                    break
+        j += 1
     return False
+
+
+def parse_cd_target(words):
+    """Extract the target directory from a cd/pushd command, or None if omitted."""
+    i, n = 1, len(words)
+    while i < n and words[i].startswith("-") and words[i] != "-":
+        opt = words[i]
+        i += 1
+        if opt == "--":
+            break
+    return words[i] if i < n else None
+
+
+def check_bash(cmd, cwd, root):
+    cur = cwd
+    prev_cur = cwd
+    subshell_stack = []
+    dir_stack = []
+    for item in split_commands(cmd):
+        if item == "(":
+            subshell_stack.append((cur, prev_cur))
+            continue
+        if item == ")":
+            if subshell_stack:
+                cur, prev_cur = subshell_stack.pop()
+            continue
+        words = tokenize(item)
+        if not words:
+            continue
+        sets_override, cmd_words = strip_env_and_wrappers(words)
+        if sets_override:
+            block("WIKI_GUARD_OWNER_OK is for the owner only. Ask the owner to run the commit.")
+        if not cmd_words:
+            continue
+        if is_git_commit_no_verify(cmd_words, cur, root):
+            block("skipping git hooks (--no-verify) is not allowed. Ask the owner.")
+        if cmd_words[0] in ("cd", "pushd"):
+            if cmd_words[0] == "pushd":
+                dir_stack.append(cur)
+            target = parse_cd_target(cmd_words)
+            if target is None:
+                nxt = os.path.expanduser("~")
+            elif target == "-":
+                nxt = prev_cur
+            else:
+                t = expand_vars(target, root)
+                nxt = os.path.normpath(os.path.join(cur, os.path.expanduser(t)))
+            prev_cur, cur = cur, nxt
+            continue
+        if cmd_words[0] == "popd":
+            if dir_stack:
+                prev_cur, cur = cur, dir_stack.pop()
+            continue
+        rm_cwd = cur
+        if os.path.basename(cmd_words[0]) == "rm":
+            args = cmd_words[1:]
+        else:
+            subcmd, rest, git_cwd = parse_git(cmd_words, cur, root)
+            if subcmd == "rm":
+                rm_cwd = git_cwd
+                args = rest
+            else:
+                continue
+        after_dd = False
+        for a in args:
+            if not after_dd and a == "--":
+                after_dd = True
+                continue
+            if not after_dd and a.startswith("-"):
+                continue
+            a = expand_vars(a, root)
+            full = os.path.normpath(os.path.join(rm_cwd, os.path.expanduser(a)))
+            rel = safe_relpath(full, root)
+            if rel in ("wiki", "raw", "wiki-system", ".") or rel.startswith(("wiki/", "raw/", "wiki-system/")):
+                block("deleting files in wiki/ or raw/ is not allowed. Ask the owner.")
 
 
 def block(msg):
@@ -68,35 +346,32 @@ except Exception:
 tool = data.get("tool_name") or ""
 ti = data.get("tool_input") or {}
 root = os.path.abspath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+base_cwd = os.path.abspath(data.get("cwd") or root)
 
 if tool == "Bash":
     cmd = ti.get("command") or ""
-    if "--no-verify" in cmd or re.search(r"git\s+commit\b[^;&|]*\s-n\b", cmd):
-        block("skipping git hooks (--no-verify) is not allowed. Ask the owner.")
-    if "WIKI_GUARD_OWNER_OK" in cmd:
-        block("WIKI_GUARD_OWNER_OK is for the owner only. Ask the owner to run the commit.")
-    if deletes_memory(cmd, os.path.abspath(data.get("cwd") or root), root):
-        block("deleting files in wiki/ or raw/ is not allowed. Ask the owner.")
+    check_bash(cmd, base_cwd, root)
     sys.exit(0)
 
 path = ti.get("file_path") or ti.get("notebook_path") or ""
 if not path:
     sys.exit(0)
-rel = os.path.relpath(os.path.abspath(path), root).replace(os.sep, "/")
+full_path = os.path.normpath(os.path.join(base_cwd, os.path.expanduser(path)))
+rel = safe_relpath(full_path, root) or full_path.replace(os.sep, "/")
 
-if rel == ".env" or (rel.startswith(".env.") and rel != ".env.example"):
+if is_env_secret(rel):
     block(f"{rel} holds secrets and is protected.")
 if rel.startswith("wiki-system/"):
     block(f"{rel} is a kit file of the wiki system. Only a kit upgrade (upgrade-project) changes it.")
-if any(rel.startswith(p) for p in PROTECTED):
-    if rel.startswith("raw/") and tool == "Write" and not os.path.exists(path):
+if rel.startswith("raw/"):
+    if tool == "Write" and not os.path.exists(full_path):
         sys.exit(0)   # adding a brand-new source to raw/ is allowed; changing one is not
-    block(f"{rel} is protected. Write a proposal in wiki/proposals/ and ask the owner.")
+    block(f"{rel} is an existing file in raw/ and is read-only. Ask the owner before changing it.")
 
 if rel.startswith("wiki/") and rel.endswith(".md") and not rel.startswith("wiki/_templates/"):
-    if tool == "Write" and os.path.exists(path):
+    if tool == "Write" and os.path.exists(full_path):
         try:
-            with open(path, encoding="utf-8", errors="replace") as f:
+            with open(full_path, encoding="utf-8", errors="replace") as f:
                 old, new = f.read(), ti.get("content") or ""
         except OSError:
             sys.exit(0)

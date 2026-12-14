@@ -20,6 +20,7 @@ import subprocess
 import sys
 
 KEEP_IN_RAW = {"raw/README.md", "raw/private/.gitkeep"}
+MEMORY = ("wiki", "raw")   # the only folders checked: project files are never the kit's business
 LEGACY_KIT = "wiki/_templates/"   # kit templates before 0.6.0 (now wiki-system/templates/), not memory
 KEYS = [
     re.compile(r"^## (D-\d+)\b"),
@@ -45,7 +46,7 @@ def key(line):
 
 def problems():
     found = []
-    for line in git("diff", "--cached", "--name-status", "-M").splitlines():
+    for line in git("diff", "--cached", "--name-status", "-M", "--", *MEMORY).splitlines():
         parts = line.split("\t")
         status, paths = parts[0], parts[1:]
         src = paths[0] if paths else ""
@@ -60,7 +61,7 @@ def problems():
                 found.append(f"{src}: wiki page moved out of wiki/ ({dst})")
 
     removed, added = {}, set()
-    diff = git("diff", "--cached", "-U0", "--no-color", "-M")
+    diff = git("diff", "--cached", "-U0", "--no-color", "-M", "--", *MEMORY)
     current = ""
     for line in diff.splitlines():
         if line.startswith("+++ "):
@@ -77,7 +78,7 @@ def problems():
             if k:
                 added.add(k)
     for k, where in removed.items():
-        if k not in added and not where.startswith(("wiki-system/templates/", LEGACY_KIT)):
+        if k not in added and where.startswith(("wiki/", "raw/")) and not where.startswith(LEGACY_KIT):
             found.append(f"{where or '(deleted file)'}: entry removed: {k}")
     return found
 

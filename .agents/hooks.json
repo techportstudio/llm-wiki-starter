@@ -1,0 +1,30 @@
+{
+  "llm-wiki": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash ../wiki-system/scripts/py ../wiki-system/scripts/hooks/agy-hook start",
+        "timeout": 15
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash ../wiki-system/scripts/py ../wiki-system/scripts/hooks/agy-hook stop",
+        "timeout": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ../wiki-system/scripts/py ../wiki-system/scripts/hooks/agy-hook pretool",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

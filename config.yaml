@@ -5,7 +5,7 @@ project:
   type: "{{PROJECT_TYPE}}"
   owner: "{{OWNER_NAME}}"
   created: "{{CREATED_DATE}}"
-  kit_version: "0.6.3"
+  kit_version: "0.8.0"
 
 # Informational: scripts do not read 'paths', 'steps' or 'source_id_prefix'; they describe
 # the layout and workflow. Changing them changes nothing.
@@ -25,7 +25,11 @@ wiki:
   stale_flag_after_days: 90   # flag for review only; age is not proof a page is wrong
 
 session:
+  handoff_max_lines: 40          # start hook, stop hook, lint and doctor warn above this
+  handoff_max_chars: 5000
+  stop_hook: quiet               # quiet: never interrupts, notes work for the next start; remind: in-session reminders
   handoff_reminder_minutes: 30   # Claude Code hook reminds to update wiki/handoff.md; 0 = off
+  chat_review_after_messages: 8  # after this many owner messages with nothing saved, one check for decisions; 0 = off
 
 # Step adapters: which tool or provider handles each workflow step.
 # "manual" means the agent does it in chat with no external service.
