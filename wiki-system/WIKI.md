@@ -13,7 +13,7 @@ tell the owner). Memory safety (`safety.md`) always applies.
    in `wiki/tasks.md`, and `git status` (git, not the handoff, says what is committed).
 3. `wiki/index.md` (map of all memory pages) and the last 5 entries of `wiki/log.md`.
 4. Only the `wiki/` pages the current task needs. `wiki-system/scripts/search WORDS` finds them.
-Claude Code loads steps 1-3 at session start (CLAUDE.md imports this file and the overview).
+Claude Code loads steps 1-3 at session start only when started in the project folder (`cd` there first).
 
 ## Layout of the memory
 - `raw/`: immutable source originals. Read them, never edit, move or delete them.
@@ -74,11 +74,11 @@ Propose repairs; never silently rewrite disputed facts, delete pages or archive 
 it. Monthly: `wiki-system/scripts/cleanup`, `--apply` after owner OK. Age alone is no proof.
 
 ## Session end, model switch, tasks
-Overwrite `wiki/handoff.md` when work is done or before switching tools: done, pending,
+Overwrite `wiki/handoff.md` (current state only, never dated entries; under 40 lines): done, pending,
 verified versus not yet tested, flags, files touched. Append a `handoff` entry to `wiki/log.md`.
-Track work items with `wiki-system/scripts/task add|done|list --by "<tool> (<model>)"`.
-One tool at a time on the memory: commit (and push) before switching tools or computers,
-pull before starting, so log, handoff and tasks never conflict. `wiki-system/scripts/doctor` checks the setup.
+The memory never interrupts project work: hooks only note unrecorded work for the next start.
+Several tools at once: one handoff block `## <tool> (<terminal>)` each, overwrite only your own.
+Commit (and push) before switching computers, pull before starting. Tasks: `wiki-system/scripts/task add|done|list --by "<tool> (<model>)"`.
 
 ## Session review (with the handoff)
 The log scrolls out of view in days, so knowledge does not live there. When a task is done,

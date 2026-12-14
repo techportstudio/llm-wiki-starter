@@ -9,6 +9,10 @@ Usage (wired in .claude/settings.json; reads the hook's JSON on stdin):
                          asks once per session to check the chat for decisions and requirements
   session-memory end     SessionEnd: if the handoff is out of date, leaves a note so the next
                          session updates it first
+  session-memory note    The same note without ending the session (tools without SessionEnd)
+Kit 0.8: quiet by default (config.yaml stop_hook: quiet): Stop only records a note and never
+makes the agent continue; reminders come at the next session start. stop_hook: remind restores
+the in-session reminders.
 
 Writes only to .claude/state/ (git-ignored). Never edits the wiki itself: the agent does.
 Does nothing in the kit folder (unfilled placeholders) or if anything goes wrong.
@@ -57,8 +61,54 @@ def session_file(data, suffix):
     return STATE / f"{sid}.{suffix}"
 
 
+def git_changed():
+    """Changed and new files git does not ignore, or None without git."""
+    if not (ROOT / ".git").exists():
+        return None
+    try:
+        r = subprocess.run(["git", "status", "--porcelain", "-z", "-uall"], cwd=ROOT, capture_output=True,
+                           timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    out, parts, i = [], r.stdout.decode("utf-8", "replace").split("\0"), 0
+    while i < len(parts):
+        item = parts[i]
+        i += 1
+        if len(item) > 3:
+            out.append(item[3:])
+            if item[0] in "RC":   # a rename or copy is followed by its old path
+                i += 1
+    return out
+
+
+def git(*args):
+    try:
+        r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def git_committed_since(ref):
+    """Files in commits made after ref (seconds) and after the last commit that updated the
+    handoff: work committed without a handoff update. A commit that includes the handoff counts
+    as recorded, together with everything before it."""
+    base = (git("log", "-1", "--format=%H", "--", "wiki/handoff.md") or "").strip()
+    out = git("log", f"--since=@{int(ref)}", "--name-only", "--format=", *([f"{base}..HEAD"] if base else []))
+    return [l.strip() for l in (out or "").splitlines() if l.strip()]
+
+
 def changed_since(ref, limit=20000):
-    """Project files modified after ref (seconds), skipping build and VCS folders."""
+    """Project files changed after ref (seconds). With git: uncommitted files git does not ignore
+    (app data, .venv and build output in .gitignore never count) plus files in commits made after
+    ref. Without git: a folder walk."""
+    files = git_changed()
+    if files is not None:
+        recent = {r for r in files if mtime(ROOT / r) > ref} | set(git_committed_since(ref) if ref else [])
+        return sorted(r for r in recent if r not in SKIP_FILES and not r.startswith(SKIP_PREFIX))
     out, seen = [], 0
     for dirpath, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
@@ -83,13 +133,30 @@ def first_lines(text, n):
     return "\n".join(lines[:n]) + (f"\n(... {more} more lines)" if more > 0 else "")
 
 
+def handoff_limits():
+    return cfg_int("handoff_max_lines", 40), cfg_int("handoff_max_chars", 5000)
+
+
+def handoff_too_long():
+    """'N lines, M characters' when wiki/handoff.md is over its limits, else ''."""
+    text = strip_front(read(HANDOFF))
+    lines, chars = len([l for l in text.splitlines() if l.strip()]), len(text)
+    max_lines, max_chars = handoff_limits()
+    over = (max_lines and lines > max_lines) or (max_chars and chars > max_chars)
+    return f"{lines} lines, {chars} characters" if over else ""
+
+
+def clip(text, chars):
+    return text if not chars or len(text) <= chars else text[:chars] + "\n(... cut here: read wiki/handoff.md for the rest)"
+
+
 def sync_skills():
-    """Copy approved skills into .claude/skills and .agents/skills; return what changed."""
+    """Kit 0.8: only CHECK whether the skill copies match skills/ (nothing is written at start)."""
     script = ROOT / "wiki-system" / "scripts" / "sync-skills"
     if not script.exists():
         return []
     try:
-        r = subprocess.run([sys.executable, str(script), "--quiet"], cwd=ROOT, capture_output=True,
+        r = subprocess.run([sys.executable, str(script), "--check", "--quiet"], cwd=ROOT, capture_output=True,
                            text=True, timeout=10, stdin=subprocess.DEVNULL)
         return [l.strip() for l in r.stdout.splitlines() if l.strip()]
     except (OSError, subprocess.TimeoutExpired):
@@ -130,17 +197,21 @@ def maintenance():
             since = f"last run {last}" if runs else f"never run; project created {last}"
             out.append(f"- Monthly cleanup due ({since}). Offer to run `wiki-system/scripts/cleanup`, show the "
                        "report, and run `wiki-system/scripts/cleanup --apply` only after the owner agrees.")
-    git_dir, hook = ROOT / ".git", ROOT / ".git" / "hooks" / "pre-commit"
+    git_dir = ROOT / ".git"   # a folder, or a file in a git worktree
+    hook = ROOT / ((git("rev-parse", "--git-path", "hooks/pre-commit") or "").strip() or ".git/hooks/pre-commit")
     kit_hook = ROOT / "wiki-system" / "scripts" / "hooks" / "pre-commit"
-    if git_dir.is_dir() and kit_hook.exists() and (not hook.exists() or read(hook) != read(kit_hook)):
+    if git_dir.exists() and kit_hook.exists() and (not hook.exists() or read(hook) != read(kit_hook)):
         out.append("- Secret check not installed: commits are not scanned for .env files or keys (rule S2). "
                    "Offer to run `wiki-system/scripts/setup-security --install-pre-commit`; run it only after the "
                    "owner agrees.")
-    kitnew = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.kit-new")
-                    if ".git" not in p.parts and ".kit-backup" not in p.parts)[:10]
+    kitnew = []
+    for dirpath, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and d != ".kit-backup"]
+        kitnew += [(Path(dirpath) / f).relative_to(ROOT).as_posix() for f in files if f.endswith(".kit-new")]
+    kitnew = sorted(kitnew)[:10]
     if kitnew:
         out.append("- Kit upgrade left files to merge: " + ", ".join(kitnew) + ". Offer to merge each "
-                   "into its original (protected files through a proposal), then delete the .kit-new file.")
+                   "into its original (rules/ and skills/ belong to the project: ask the owner first), then delete the .kit-new file.")
     pending = sorted(p.name for p in (WIKI / "archive").glob("*.md")
                      if re.search(r"(?m)^_Summary pending:", read(p)))
     if pending:
@@ -216,10 +287,11 @@ def git_state():
 
 def start(data):
     STATE.mkdir(parents=True, exist_ok=True)
-    for old in list(STATE.glob("*.start")) + list(STATE.glob("*.reminded")) + list(STATE.glob("*.chatcheck")):
+    for old in [p for s in ("start", "reminded", "chatcheck", "longreminded") for p in STATE.glob(f"*.{s}")]:
         if time.time() - mtime(old) > 7 * 86400:   # left behind by sessions that crashed
             old.unlink()
     session_file(data, "start").write_text(str(time.time()))
+    (STATE / "last-start").write_text(str(time.time()))
     cfg = read(ROOT / "config.yaml")
     name = re.search(r'(?m)^\s*name:\s*"?([^"\n]*)', cfg)
     out = [f"# Project memory: {name.group(1) if name else ROOT.name}",
@@ -232,7 +304,14 @@ def start(data):
     b = brief()
     if b:
         out += b + [""]
-    out += ["## Last handoff (wiki/handoff.md)", first_lines(strip_front(read(HANDOFF)), 30), ""]
+    too_long = handoff_too_long()
+    if too_long:
+        max_lines, max_chars = handoff_limits()
+        out += [f"## The handoff is too long ({too_long}; limit {max_lines} lines, {max_chars} characters)",
+                "Before new work, rewrite wiki/handoff.md as the current state only (wiki-system/WIKI.md, "
+                "Session end). Older details are already in wiki/log.md and git; never add dated entries to it.", ""]
+    out += ["## Last handoff (wiki/handoff.md)",
+            clip(first_lines(strip_front(read(HANDOFF)), handoff_limits()[0] or 40), handoff_limits()[1]), ""]
     gs = git_state()
     if gs:
         out += gs + [""]
@@ -252,7 +331,8 @@ def start(data):
         out += ["", f"Owner decisions pending in wiki/status.md: {pending}"]
     synced = sync_skills()
     if synced:
-        out += ["", "## Skills synced from skills/ (wiki-system/scripts/sync-skills)"] + [f"- {l}" for l in synced]
+        out += ["", "## Skill copies differ from skills/ (nothing was changed)",
+                "Offer to run `wiki-system/scripts/sync-skills`; run it only after the owner agrees."]
     mt = maintenance()
     if mt:
         out += ["", "## Maintenance"] + mt
@@ -268,7 +348,28 @@ def start(data):
     print("\n".join(out))
 
 
+def quiet():
+    """Kit 0.8: the memory never interrupts project work. 'stop_hook: remind' (config.yaml) brings
+    back the older in-session reminders; the default 'quiet' only records a note for the next start."""
+    m = re.search(r"(?m)^\s*stop_hook:\s*(\w+)", read(ROOT / "config.yaml"))
+    return not (m and m.group(1) == "remind")
+
+
+def note(data):
+    """Record unrecorded work for the next session start. Never prints, never blocks."""
+    began = float(read(session_file(data, "start")) or 0)
+    changed = changed_since(max(mtime(HANDOFF), began)) if began else []
+    if changed:
+        STATE.mkdir(parents=True, exist_ok=True)
+        MISSING.write_text(f"Noted {dt.datetime.now():%Y-%m-%d %H:%M}; files changed after "
+                           "the last handoff update:\n" + "\n".join(f"- {c}" for c in changed[:20]) +
+                           (f"\n- (... {len(changed) - 20} more)" if len(changed) > 20 else "") + "\n")
+
+
 def stop(data):
+    if quiet():
+        note(data)
+        return
     if data.get("stop_hook_active"):
         return
     minutes = cfg_int("handoff_reminder_minutes", 30)
@@ -276,9 +377,21 @@ def stop(data):
         return
     now = time.time()
     reminded = session_file(data, "reminded")
+    began = float(read(session_file(data, "start")) or 0)
+    too_long = handoff_too_long()
+    long_reminded = session_file(data, "longreminded")
+    if too_long and now - mtime(long_reminded) >= minutes * 60:
+        STATE.mkdir(parents=True, exist_ok=True)
+        long_reminded.write_text(str(now))
+        max_lines, max_chars = handoff_limits()
+        print(json.dumps({"decision": "block", "reason": (
+            f"Project memory: wiki/handoff.md is too long ({too_long}; limit {max_lines} lines, "
+            f"{max_chars} characters). Rewrite it now as the current state only: date and model, task, done, "
+            "pending, verified versus not yet tested, flags and risks, files touched. Do not add dated entries: "
+            "the log and git keep the history. With several tools at once, overwrite only your own block.")}))
+        return
     if now - mtime(reminded) < minutes * 60:
         return
-    began = float(read(session_file(data, "start")) or 0)
     changed = changed_since(max(mtime(HANDOFF), began))
     if not changed:
         chat_check(data, began)
@@ -289,7 +402,8 @@ def stop(data):
     print(json.dumps({"decision": "block", "reason": (
         f"Project memory: {len(changed)} file(s) changed since wiki/handoff.md was last updated "
         f"({shown}). Overwrite wiki/handoff.md now, in a few lines: date and model, task, done, "
-        "pending, verified versus not yet tested, flags and risks, files touched. If the task is "
+        "pending, verified versus not yet tested, flags and risks, files touched (with several tools at "
+        "once, overwrite only your own block). If the task is "
         "finished (not in the middle of work), also review the session (wiki-system/WIKI.md, "
         "Session review): if the owner decided something lasting, "
         "a lesson was learned, or wiki/overview.md or wiki/brief.md is now wrong, list the draft "
@@ -350,7 +464,7 @@ def end(data):
         MISSING.write_text(f"Session ended {dt.datetime.now():%Y-%m-%d %H:%M}; files changed after "
                            "the last handoff update:\n" + "\n".join(f"- {c}" for c in changed[:20]) +
                            (f"\n- (... {len(changed) - 20} more)" if len(changed) > 20 else "") + "\n")
-    for suffix in ("start", "reminded", "chatcheck"):
+    for suffix in ("start", "reminded", "chatcheck", "longreminded"):
         try:
             session_file(data, suffix).unlink()
         except OSError:
@@ -359,7 +473,7 @@ def end(data):
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
-    if mode in ("-h", "--help") or mode not in ("start", "stop", "end"):
+    if mode in ("-h", "--help") or mode not in ("start", "stop", "end", "note"):
         print(__doc__)
         return
     if re.search(r"{{[A-Z_]+}}", read(ROOT / "config.yaml")) or not WIKI.is_dir():
@@ -368,7 +482,7 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         data = {}
-    {"start": start, "stop": stop, "end": end}[mode](data)
+    {"start": start, "stop": stop, "end": end, "note": note}[mode](data)
 
 
 if __name__ == "__main__":

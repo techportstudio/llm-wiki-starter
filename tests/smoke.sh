@@ -77,7 +77,8 @@ mv .git/hooks/pre-commit "$TMP/pc.bak"
 out="$(echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory start)"; grep -q 'Secret check not installed' <<<"$out" || fail "no reminder for missing secret check"
 mv "$TMP/pc.bak" .git/hooks/pre-commit
 echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory stop >/dev/null
-step "session-memory: chat-only check"
+step "session-memory: chat-only check (stop_hook: remind)"
+sed -i.bak 's/stop_hook: quiet/stop_hook: remind/' config.yaml && rm -f config.yaml.bak
 echo '{"session_id":"c"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
 for i in $(seq 1 9); do echo '{"type":"user","message":{"role":"user","content":"hello"}}'; done > "$TMP/chat.jsonl"
 echo '{"type":"user","message":{"content":[{"type":"tool_result","content":"x"}]}}' >> "$TMP/chat.jsonl"
@@ -96,9 +97,82 @@ out="$(printf '{"session_id":"e","transcript_path":"%s"}' "$(native "$TMP/notes.
 [ -z "$out" ] || fail "chat-only check counted notifications as owner messages: $out"
 echo '{"session_id":"c"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
 echo '{"session_id":"t"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
+[ -f .claude/state/last-start ] || fail "start hook left no last-start for doctor"
+
+step "session-memory: ignored files are not unrecorded work"
+printf 'appdata/\n' >> .gitignore && git add .gitignore && git -c user.email=t@t -c user.name=t commit -qm "ignore app data"
+touch wiki/handoff.md; sleep 1
+echo '{"session_id":"g"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
+mkdir -p appdata src && echo x > appdata/app.db
+out="$(echo '{"session_id":"g"}' | $PY wiki-system/scripts/hooks/session-memory stop)"
+[ -z "$out" ] || fail "ignored app data counted as changed: $out"
+echo y > src/new.py
+out="$(echo '{"session_id":"h"}' | $PY wiki-system/scripts/hooks/session-memory stop)"
+grep -q 'src/new.py' <<<"$out" && ! grep -q 'appdata' <<<"$out" || fail "changed file missed or ignored file shown: $out"
+rm -rf appdata src/new.py
+echo '{"session_id":"g"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
+
+step "handoff size limit"
+cp wiki/handoff.md "$TMP/handoff.bak"
+for i in $(seq 1 45); do echo "- 2026-12-14 / tool: dated entry $i" >> wiki/handoff.md; done
+out="$(echo '{"session_id":"s"}' | $PY wiki-system/scripts/hooks/session-memory start)"
+grep -q 'The handoff is too long' <<<"$out" || fail "start hook: long handoff not reported: $out"
+out="$(echo '{"session_id":"s"}' | $PY wiki-system/scripts/hooks/session-memory stop)"
+grep -q 'too long' <<<"$out" && grep -q '"block"' <<<"$out" || fail "stop hook: long handoff not reported: $out"
+$PY wiki-system/scripts/lint | grep -q 'wiki/handoff.md: .*Rewrite it' || fail "lint: long handoff not reported"
+mv "$TMP/handoff.bak" wiki/handoff.md
+echo '{"session_id":"s"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
+
+step "session-memory: work committed during the session still counts"
+touch wiki/handoff.md; sleep 1
+echo '{"session_id":"m"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
+mkdir -p src && echo z > src/committed.py && git add src/committed.py && git -c user.email=t@t -c user.name=t commit -qm "work"
+out="$(echo '{"session_id":"m"}' | $PY wiki-system/scripts/hooks/session-memory stop)"
+grep -q 'src/committed.py' <<<"$out" || fail "committed work missed: $out"
+echo '{"session_id":"m"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
+echo '{"session_id":"n"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
+echo z2 > src/recorded.py; echo "- Done: recorded.py" >> wiki/handoff.md; sleep 1
+git add src/recorded.py wiki/handoff.md && git -c user.email=t@t -c user.name=t commit -qm "work with handoff"
+out="$(echo '{"session_id":"n"}' | $PY wiki-system/scripts/hooks/session-memory stop)"
+! grep -q 'recorded.py' <<<"$out" || fail "work committed with its handoff update reported as unrecorded: $out"
+echo '{"session_id":"n"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
+touch wiki/handoff.md
+
+step "setup-security: a file name starting with '-' cannot hide a key"
+printf 'AKIA%s\n' ABCDEFGHIJKLMNOP > src/leak.txt; echo x > ./-dash.txt
+out="$(bash wiki-system/scripts/setup-security || true)"; grep -q 'possible secret in src/leak.txt' <<<"$out" || fail "key hidden by a dash file name"
+rm -f src/leak.txt ./-dash.txt
+
+step "kit 0.8: quiet by default, the memory never interrupts project work"
+sed -i.bak 's/stop_hook: remind/stop_hook: quiet/' config.yaml && rm -f config.yaml.bak
+touch wiki/handoff.md; sleep 1
+echo '{"session_id":"q"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
+mkdir -p src && echo q > src/quiet.py
+out="$(echo '{"session_id":"q"}' | $PY wiki-system/scripts/hooks/session-memory stop)"
+[ -z "$out" ] || fail "quiet stop hook printed or blocked: $out"
+grep -q 'src/quiet.py' .claude/state/handoff-missing.txt || fail "quiet stop hook left no note for the next start"
+out="$(echo '{"session_id":"q2"}' | $PY wiki-system/scripts/hooks/session-memory start)"
+grep -q 'src/quiet.py' <<<"$out" || fail "next start does not show the noted work: $out"
+echo '{"session_id":"q"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
+echo '{"session_id":"q2"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
+rm -f src/quiet.py
+before="$(git status --porcelain .claude .agents)"
+echo '{"session_id":"w"}' | $PY wiki-system/scripts/hooks/session-memory start >/dev/null
+[ "$(git status --porcelain .claude .agents)" = "$before" ] || fail "session start wrote into the project"
+echo '{"session_id":"w"}' | $PY wiki-system/scripts/hooks/session-memory end >/dev/null
+
+step "kit 0.8: commits of project files are never blocked by the memory guard"
+printf '# Changelog\n## [2026-12-01] change | old note\n- [ ] T-001 old\n## D-0001 | old\n' > CHANGELOG.md
+git add CHANGELOG.md && git -c user.email=t@t -c user.name=t commit -qm "project changelog"
+printf '# Changelog\n' > CHANGELOG.md
+git add CHANGELOG.md && git -c user.email=t@t -c user.name=t commit -qm "trim changelog" || fail "memory guard blocked a project file commit"
+mkdir -p app && printf 'KEY=\n' > app/.env.example && git add app/.env.example
+git -c user.email=t@t -c user.name=t commit -qm "example env in a sub-folder" || fail "secret check blocked a sub-folder .env.example"
 
 step "path protection"
-printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/rules/security.md"}}' "$(native "$TMP/p")" | $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null && fail "rules/ not protected" || true
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/rules/security.md"}}' "$(native "$TMP/p")" | $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null || fail "kit 0.8: the project's own rules/ blocked"
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/skills/own/README.md"}}' "$(native "$TMP/p")" | $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null || fail "kit 0.8: the project's own skills/ blocked"
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/.env"}}' "$(native "$TMP/p")" | $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null && fail ".env not protected" || true
 grep -q 'protect-paths' .claude/settings.json || fail "protect-paths not on by default"
 printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/wiki-system/WIKI.md"}}' "$(native "$TMP/p")" | $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null && fail "wiki-system/ not protected" || true
 hook() { $PY wiki-system/scripts/hooks/protect-paths 2>/dev/null; }
@@ -108,7 +182,10 @@ printf '{"tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m x
 printf '{"tool_name":"Bash","tool_input":{"command":"WIKI_GUARD_OWNER_OK=1 git commit -m x"}}' | hook && fail "owner override not blocked for the agent" || true
 printf '{"tool_name":"Bash","tool_input":{"command":"rm -f wiki/lessons.md"}}' | hook && fail "rm in wiki/ not blocked" || true
 printf '{"tool_name":"Bash","tool_input":{"command":"ls wiki/ && git status"}}' | hook || fail "harmless command blocked"
-printf '{"tool_name":"Bash","tool_input":{"command":"cd /tmp && rm -rf ./raw/old.pdf"}}' | hook && fail "rm ./raw/ not blocked" || true
+printf '{"tool_name":"Bash","tool_input":{"command":"rm -rf ./raw/old.pdf"}}' | hook && fail "rm ./raw/ not blocked" || true
+printf '{"tool_name":"Bash","tool_input":{"command":"cd /tmp && rm -rf ./raw/old.pdf"}}' | hook || fail "rm of another folder's raw/ blocked"
+printf '{"tool_name":"Bash","tool_input":{"command":"grep -rn -- --no-verify docs/"}}' | hook || fail "a command mentioning --no-verify blocked"
+[ -f .agents/hooks.json ] || fail "new project has no Gemini hooks (.agents/hooks.json)"
 printf '{"tool_name":"Bash","tool_input":{"command":"git rm -q \\"wiki/topics/x.md\\""}}' | hook && fail "git rm in wiki/ not blocked" || true
 printf '{"tool_name":"Bash","tool_input":{"command":"rm -rf src/assets/raw/old.png build/wiki/page.html node_modules/.cache/raw/x"}}' | hook || fail "rm of the project's own raw/ or wiki/ folders blocked"
 printf '{"tool_name":"Bash","tool_input":{"command":"rm -rf dist && echo wiki/ raw/"}}' | hook || fail "rm next to a wiki/ mention blocked"

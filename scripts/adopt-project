@@ -11,7 +11,7 @@ What it guarantees:
     block of security lines is appended, shown in the preview first.
   - All or nothing: if a reserved path is already taken, nothing is written. Reserved:
       folders  wiki/ raw/ rules/ skills/   (the kit's guards would apply to them)
-      files    config.yaml AGENTS.md CLAUDE.md GEMINI.md .claude/settings.json
+      files    config.yaml AGENTS.md CLAUDE.md GEMINI.md .claude/settings.json .agents/hooks.json
       folder   wiki-system/ (the wiki system's own files)
       any other kit file that exists with different content
     The command lists every conflict with the owner's options; it never resolves one itself.
@@ -43,7 +43,7 @@ SKIP_FILES = {"README.md", "CHANGELOG.md", "FAQ.md", "STRUCTURE.md", "scripts/ne
 SECRET = re.compile(r"(^|/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|kdbx|zip)|id_(rsa|dsa|ecdsa|ed25519).*|"
                     r"(credentials|secrets).*\.json|\.envrc|.*\.env)$")
 RESERVED_DIRS = ("wiki-system", "wiki", "raw", "rules", "skills")
-RESERVED_FILES = ("config.yaml", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json")
+RESERVED_FILES = ("config.yaml", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/settings.json", ".agents/hooks.json")
 OPTIONAL = {"providers/README.md", ".env.example"}
 BRANCH = "kit-adopt"
 ADDED_LIST = ".kit-adopt-added.txt"
@@ -57,14 +57,16 @@ SCAN_SKIP = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "bu
 NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 OPTIONS = {
-    "dir": "the kit's guards would apply to this folder (raw/ read-only; rules/ and skills/ closed "
-           "to AI edits; wiki pages undeletable). Rename the project's folder (a code change you "
-           "test yourself), or do not adopt.",
+    "dir": "the kit uses this folder name (wiki/ and raw/ are guarded: raw/ read-only, wiki pages "
+           "undeletable; rules/ and skills/ hold the kit's templates). Rename the project's folder "
+           "(a code change you test yourself), or do not adopt.",
     "config.yaml": "the kit and outside tools need the kit's config.yaml at the root. Rename the "
                    "project's own config (a code change you test yourself), or do not adopt.",
     "ai": "the project already has AI instructions. Either move its project rules into "
           "rules/style.md or rules/owner-rules.md later and rename this file, or rename it now "
           "and link to it from wiki/status.md after adopting.",
+    ".agents/hooks.json": "the kit's Gemini (Antigravity) memory hooks live here. Merge the two by hand "
+                          "after adopting: rename this file now, adopt, then copy your hooks back in.",
     ".claude/settings.json": "the kit's protection hooks live here. Merge the two by hand after "
                              "adopting: rename this file now, adopt, then copy your settings back in.",
     "file": "the kit's workflows use this name. Rename the project's file (check what calls it), "
@@ -89,7 +91,7 @@ def kit_files():
         rel_dir = Path(dirpath).relative_to(KIT).as_posix()
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not (rel_dir == "raw" and d == "private")
                    and not (rel_dir == "." and d in KIT_ONLY_DIRS)
-                   and not (rel_dir == ".claude" and d in ("skills", "state")) and not (rel_dir == "." and d == ".agents")]
+                   and not (rel_dir == ".claude" and d in ("skills", "state")) and not (rel_dir == ".agents" and d == "skills")]
         for n in names:
             rel = (Path(rel_dir) / n).as_posix() if rel_dir != "." else n
             p = Path(dirpath) / n

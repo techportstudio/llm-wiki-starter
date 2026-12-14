@@ -214,11 +214,16 @@ def move_hooks(dest, commit, backup, apply, settings_replaced=False):
     Only the kit's own pre-commit copy is replaced; a different hook is reported, not changed.
     In an edited .claude/settings.json only the kit's hook paths are rewritten (backup first)."""
     notes = []
-    hook = dest / ".git" / "hooks" / "pre-commit"
+    r = subprocess.run(["git", "-C", str(dest), "rev-parse", "--git-path", "hooks/pre-commit"], capture_output=True,
+                       text=True, stdin=subprocess.DEVNULL)   # worktrees keep hooks in the main repository
+    hook = Path(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else dest / ".git" / "hooks" / "pre-commit"
+    hook = hook if hook.is_absolute() else dest / hook
     new_hook = KIT / "wiki-system" / "scripts" / "hooks" / "pre-commit"
     if hook.is_file() and new_hook.is_file() and not same_text(hook.read_bytes(), new_hook.read_bytes()):
-        old_copies = [old_source(commit, "scripts/hooks/pre-commit")]
-        for f in (dest / "scripts" / "hooks" / "pre-commit", backup / "scripts" / "hooks" / "pre-commit"):
+        old_copies = [old_source(commit, "scripts/hooks/pre-commit"),
+                      old_source(commit, "wiki-system/scripts/hooks/pre-commit")]   # the project's previous kit
+        for f in (dest / "scripts" / "hooks" / "pre-commit", backup / "scripts" / "hooks" / "pre-commit",
+                  backup / "wiki-system" / "scripts" / "hooks" / "pre-commit"):
             if f.is_file():
                 old_copies.append(f.read_bytes())
         if any(same_text(hook.read_bytes(), c) for c in old_copies if c):
@@ -228,7 +233,7 @@ def move_hooks(dest, commit, backup, apply, settings_replaced=False):
                 shutil.copy2(hook, backup / ".git-hooks" / "pre-commit")
                 shutil.copy2(new_hook, hook)
                 hook.chmod(hook.stat().st_mode | 0o111)
-        elif b"scripts/hooks/" in hook.read_bytes():
+        elif re.search(rb"(?<!wiki-system/)scripts/hooks/", hook.read_bytes()):
             notes.append("NOTE .git/hooks/pre-commit is your own and calls scripts/hooks/: change it to "
                          "wiki-system/scripts/hooks/ yourself")
     st = dest / ".claude" / "settings.json"
@@ -376,10 +381,16 @@ def main(args):
         backup.mkdir(parents=True, exist_ok=True)
         shutil.copy2(cfg_path, backup / "config.yaml")
     cfg_path.write_text(re.sub(r'(kit_version:\s*)"[^"]+"', rf'\g<1>"{new}"', new_cfg, count=1), encoding="utf-8")
-    gi = dest / ".gitignore"
-    if gi.exists() and ".kit-backup/" not in gi.read_text(encoding="utf-8"):
-        with gi.open("a", encoding="utf-8") as fh:
-            fh.write("\n# Backups made by the kit's upgrade-project\n.kit-backup/\n")
+    # Kit 0.8: the project's .gitignore is never edited; backups are hidden from git locally only
+    r = subprocess.run(["git", "-C", str(dest), "rev-parse", "--git-path", "info/exclude"], capture_output=True,
+                       text=True, stdin=subprocess.DEVNULL)
+    if r.returncode == 0 and r.stdout.strip():
+        ex = Path(r.stdout.strip())
+        ex = ex if ex.is_absolute() else dest / ex
+        if ".kit-backup/" not in (ex.read_text(encoding="utf-8") if ex.exists() else ""):
+            ex.parent.mkdir(parents=True, exist_ok=True)
+            with ex.open("a", encoding="utf-8") as fh:
+                fh.write("\n# Backups made by the kit's upgrade-project (local, not a project file)\n.kit-backup/\n")
     fixed = move_hooks(dest, commit, backup, apply=True)
     py = [sys.executable]
     sync = dest / "wiki-system" / "scripts" / "sync-skills"
@@ -407,7 +418,7 @@ def main(args):
     if plan["keep"]:
         print("Kept (no longer in the kit, edited by you): " + ", ".join(rel for rel, _ in plan["keep"]))
     if merge:
-        print("Next: merge each .kit-new file into the original (protected files through a proposal),"
+        print("Next: merge each .kit-new file into the original (rules/ and skills/ belong to the project: ask the owner first),"
               " then delete the .kit-new file.")
     return 0
 

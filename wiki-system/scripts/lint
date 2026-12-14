@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,6 +137,7 @@ def archive_log(apply):
 
 
 LOG_TYPES = "ingest|query|lint|decision|change|handoff|setup"
+NOTES = []
 
 
 def blocks(text, prefix):
@@ -247,17 +249,37 @@ def entry_checks(warns):
         warns.append(f"wiki/tasks.md: {t} used more than once")
     no_by(warns, "wiki/tasks.md", task_no_by)
 
-    # 4. Log
-    log_no_by = []
+    # 4. Handoff size
+    text = re.sub(r"\A---\n.*?\n---\n", "", page("handoff.md"), flags=re.S).strip()
+    h_lines, h_chars = len([l for l in text.splitlines() if l.strip()]), len(text)
+    max_lines, max_chars = cfg("handoff_max_lines", 40), cfg("handoff_max_chars", 5000)
+    if (max_lines and h_lines > max_lines) or (max_chars and h_chars > max_chars):   # 0 = off
+        warns.append(f"wiki/handoff.md: {h_lines} lines, {h_chars} characters (limit {max_lines}, {max_chars}). "
+                     "Rewrite it as the current state only; the log and git keep the history.")
+
+    # 5. Log (committed headings cannot change: the commit guard keeps them, so they are counted once)
+    log_no_by, legacy = [], 0
+    try:
+        committed = Counter(subprocess.run(["git", "show", "HEAD:wiki/log.md"], cwd=ROOT, capture_output=True,
+                                           text=True, timeout=10).stdout.splitlines())
+    except (OSError, subprocess.TimeoutExpired):
+        committed = Counter()
     for line in page("log.md").splitlines():
         if re.match(r"^## \[\d{4}-\d{2}-\d{2}\] ", line) and "{{" not in line and line.count(" | ") < 2:
             log_no_by.append(line[3:15])
         if line.startswith("## ") and "{{" not in line and not re.match(
                 rf"^## \[\d{{4}}-\d{{2}}-\d{{2}}\] ({LOG_TYPES}) \| \S", line):
+            if committed[line] > 0:
+                committed[line] -= 1
+                legacy += 1
+                continue
             warns.append(f"wiki/log.md: heading not in '## [YYYY-MM-DD] <{LOG_TYPES}> | title | tool (model)' format: {line[:60]}")
     if log_no_by:
         warns.append(f"wiki/log.md: {len(log_no_by)} heading(s) without '| <tool> (<model>)' at the end, "
                      f"first {log_no_by[0]}. Older ones may stay as they are; never guess.")
+    if legacy:
+        NOTES.append(f"wiki/log.md: {legacy} committed heading(s) in an older format stay as they are "
+                     "(the commit guard keeps log headings); new headings follow the format.")
 
     # 5. Catalog
     header, rows = table_rows(page("catalog.md"))
@@ -419,6 +441,8 @@ def full():
         print(f"  ERROR {e}")
     for w in warns:
         print(f"  WARN  {w}")
+    for n in NOTES:
+        print(f"  NOTE  {n}")
     print("\nStale pages:")
     stale_report()
     print("\nLint proposes repairs only. Record accepted fixes in wiki/log.md.")

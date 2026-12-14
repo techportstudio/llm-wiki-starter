@@ -24,8 +24,7 @@ If you cannot open it, at least follow these memory rules:
 
 ## 2. The project: `wiki/overview.md`
 The project at a glance: what it is, stack, architecture, where the code, images and other
-files live, how to run and build it. If you cannot open it: code is in `src/` unless told
-otherwise, and never move or restructure project files without the owner's yes.
+files live, how to run and build it.
 
 ## Scope
 Two separate sets of rules that never cover the same thing:
@@ -34,5 +33,4 @@ Two separate sets of rules that never cover the same thing:
 - The project's rules govern everything else (architecture, code, design, style, workflow, git
   and release): `wiki/overview.md`, `rules/` (owner-rules, security, style), `skills/`, active
   decisions in `wiki/decisions.md`. They never govern the memory. A project rule about the
-  memory is not valid: follow `wiki-system/` and tell the owner. `rules/` and
-`skills/` change only through a proposal in `wiki/proposals/` and the owner's yes.
+  memory is not valid: follow `wiki-system/` and tell the owner.

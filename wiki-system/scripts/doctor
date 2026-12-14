@@ -70,7 +70,11 @@ def main():
         t = lambda x: tuple(int(n) for n in re.findall(r"\d+", x))
         if kv and t(kv.group(1)) > t(v.group(1)):
             warn(f"kit {kv.group(1)} available: {kp[-1].strip()}/scripts/upgrade-project {ROOT.as_posix()}")
-    left = [p for p in ROOT.rglob("*.kit-new") if ".git" not in p.parts and ".kit-backup" not in p.parts]
+    left = []   # big folders (node_modules, .venv) are skipped, like the session start hook
+    for dirpath, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in {".git", ".kit-backup", "node_modules", ".venv", "venv",
+                                                "__pycache__", "dist", "build", ".next", ".cache"}]
+        left += [f for f in files if f.endswith(".kit-new")]
     if left:
         warn(f"{len(left)} .kit-new file(s) from an upgrade still to merge")
 
@@ -91,10 +95,22 @@ def main():
     events = [e for e in ("SessionStart", "Stop", "SessionEnd") if f'"{e}"' in settings]
     if "session-memory" in settings and len(events) == 3:
         ok("hooks configured in .claude/settings.json: " + ", ".join(events))
+        last = ROOT / ".claude" / "state" / "last-start"
+        code, out = run(["git", "log", "-1", "--format=%ct"])
+        commit = float(out.strip()) if code == 0 and out.strip().isdigit() else 0.0
+        ran = last.stat().st_mtime if last.exists() else 0.0
+        code, by_claude = run(["git", "log", "--since=7.days", "--format=%(trailers:key=AI-Tool,valueonly)"])
+        claude_work = code == 0 and "Claude Code" in by_claude
+        if commit and commit - ran > 86400:
+            since = dt.datetime.fromtimestamp(ran).strftime("%Y-%m-%d") if ran else "never"
+            msg = (f"hooks have not run here (last start: {since}) although commits were made later. Claude Code "
+                   f"loads them only when started in this folder: cd {ROOT} && claude")
+            warn(msg) if ran or claude_work else info(msg + " (fine if only other tools work here)")
     else:
         warn("session memory hooks missing from .claude/settings.json (copy it from the kit)")
     missing = ROOT / ".claude" / "state" / "handoff-missing.txt"
-    if missing.exists() and missing.stat().st_mtime > (WIKI / "handoff.md").stat().st_mtime:
+    if missing.exists() and missing.stat().st_mtime > ((WIKI / "handoff.md").stat().st_mtime
+                                                       if (WIKI / "handoff.md").exists() else 0):
         warn("last session ended without updating wiki/handoff.md (the next session will be told)")
     info("other tools (Codex, Gemini, local models) follow the reading order in AGENTS.md")
 
@@ -111,6 +127,13 @@ def main():
     if handoff.exists():
         age = (dt.datetime.now() - dt.datetime.fromtimestamp(handoff.stat().st_mtime)).days
         info(f"handoff last changed {age} day(s) ago")
+        text = re.sub(r"\A---\n.*?\n---\n", "", read(handoff), flags=re.S).strip()
+        lines, chars = len([l for l in text.splitlines() if l.strip()]), len(text)
+        max_lines = int((re.search(r"(?m)^\s*handoff_max_lines:\s*(\d+)", read(ROOT / "config.yaml")) or [0, 40])[1])
+        max_chars = int((re.search(r"(?m)^\s*handoff_max_chars:\s*(\d+)", read(ROOT / "config.yaml")) or [0, 5000])[1])
+        if (max_lines and lines > max_lines) or (max_chars and chars > max_chars):   # 0 = off
+            warn(f"wiki/handoff.md is too long ({lines} lines, {chars} characters; limit {max_lines}, {max_chars}): "
+                 "rewrite it as the current state only")
     else:
         warn("wiki/handoff.md missing")
     tasks = read(WIKI / "tasks.md")
@@ -142,8 +165,9 @@ def main():
         ok(f"lint: 0 errors, {m.group(2)} warning(s)")
 
     print("6. Secret protection")
-    hook = ROOT / ".git" / "hooks" / "pre-commit"
-    if not (ROOT / ".git").is_dir():
+    code, hook_path = run(["git", "rev-parse", "--git-path", "hooks/pre-commit"])   # worktrees too
+    hook = ROOT / (hook_path.strip() if code == 0 and hook_path.strip() else ".git/hooks/pre-commit")
+    if not (ROOT / ".git").exists():
         info("not a git repository yet")
     elif hook.exists() and filecmp.cmp(hook, ROOT / "wiki-system" / "scripts" / "hooks" / "pre-commit", shallow=False):
         ok("pre-commit secret check installed")
