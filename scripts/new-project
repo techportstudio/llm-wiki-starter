@@ -177,8 +177,10 @@ Created project "$NAME" ($TYPE) for $OWNER at:
 MSG
 cat <<MSG
 Next steps (owner):
-  1. Review pending decisions in wiki/status.md.
-  2. Run wiki-system/scripts/setup-security to check secret protection.
-  3. Describe the project in wiki/overview.md (stack, where things live); add its rules to rules/.
-  4. Drop sources into raw/ and ask your agent to ingest them (wiki-system/prompts/ingest.md).
+  1. Start your first AI session: it asks for the goal and requirements and fills
+     wiki/brief.md. If the project began in another chat, note or document, give it that text.
+  2. Review pending decisions in wiki/status.md.
+  3. Run wiki-system/scripts/setup-security to check secret protection.
+  4. Describe the project in wiki/overview.md (stack, where things live); add its rules to rules/.
+  5. Drop sources into raw/ and ask your agent to ingest them (wiki-system/prompts/ingest.md).
 MSG
