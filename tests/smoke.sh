@@ -5,6 +5,7 @@ set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 export LLM_WIKI_SETTINGS="$TMP/settings"
+unset LLM_WIKI_TERMINAL
 PY="bash $KIT/wiki-system/scripts/py"
 step() { echo; echo "== $*"; }
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }

@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Opt-in automatic memory commit & push for private projects (Phase 4 / P9).
+
+Intended to be run by a host timer (e.g. systemd user timer every 10-15 minutes),
+never by an AI agent. Commits ONLY files under wiki/ (never raw/, never project code),
+runs through the normal git pre-commit hook (secret scan + wiki-guard, never --no-verify),
+and pushes without --force ONLY when every unpushed commit touches strictly wiki/.
+
+Safety gates (any failure skips cleanly and leaves the repo untouched):
+  1. AI guard: refuses to run (except --dry-run) inside an AI agent session.
+  2. Opt-in required: config.yaml must set `auto_commit_memory: true` (default false).
+  3. Git repository must not be the kit template itself (unfilled {{...}} placeholders).
+  4. Private repository check: inspects `git remote get-url --push <remote>`, strictly
+     parses github.com owner/repo, and verifies `gh repo view owner/repo --json isPrivate`.
+  5. Pre-commit hook must exist, be executable, and invoke wiki-guard on a non-comment line.
+  6. Exclusive non-blocking lock (<git-dir>/llm-wiki-memory-commit.lock).
+  7. Skips when git is busy (index.lock, merge, rebase, cherry-pick, bisect).
+  8. Skips when any non-wiki file or any deletion is already staged.
+  9. Skips when any changed wiki/ file was modified within --min-idle seconds (default 60).
+ 10. Double-checks staged files contain ONLY wiki/ (no deletions) before committing.
+ 11. Pushes without --force ONLY if all unpushed commits (<remote>/<branch>..HEAD) touch
+     only wiki/ paths; otherwise keeps the local commit and notes it for the next start.
+ 12. Writes fixed, safe status notes (never raw remote stderr) to
+     .claude/state/memory-push-failed.txt and clears it when in sync with remote.
+
+Usage:
+  wiki-system/scripts/memory-commit [--dry-run] [--min-idle 60] [--no-push]
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+ROOT = Path(__file__).resolve().parents[2]
+STATE = ROOT / ".claude" / "state"
+PUSH_ERR = STATE / "memory-push-failed.txt"
+
+GH_URL_RE = re.compile(
+    r"^(?:https?://github\.com/|ssh://git@github\.com/|git@github\.com:)"
+    r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
+)
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+
+
+def read(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def git(*args, timeout=30):
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    try:
+        return subprocess.run(
+            ["git", *args],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(["git", *args], 1, "", str(e))
+
+
+def opt_in_enabled() -> bool:
+    cfg = read(ROOT / "config.yaml")
+    if not cfg or re.search(r"{{[A-Z_]+}}", cfg):
+        return False
+    m = re.search(r"(?m)^\s*auto_commit_memory:\s*(\S+)", cfg)
+    return bool(m and m.group(1).strip().lower() == "true")
+
+
+def git_dir() -> Path | None:
+    r = git("rev-parse", "--git-dir")
+    if r.returncode != 0 or not r.stdout.strip():
+        return None
+    p = Path(r.stdout.strip())
+    return p if p.is_absolute() else (ROOT / p).resolve()
+
+
+def git_busy(gdir: Path) -> str:
+    for marker in ("index.lock", "MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD", "BISECT_LOG"):
+        if (gdir / marker).exists():
+            return marker
+    for d in ("rebase-merge", "rebase-apply"):
+        if (gdir / d).is_dir():
+            return d
+    return ""
+
+
+def pre_commit_installed() -> bool:
+    r = git("rev-parse", "--git-path", "hooks/pre-commit")
+    if r.returncode != 0 or not r.stdout.strip():
+        return False
+    hook = Path(r.stdout.strip())
+    hook = hook if hook.is_absolute() else (ROOT / hook).resolve()
+    if not hook.is_file():
+        return False
+    if os.name != "nt" and not os.access(hook, os.X_OK):
+        return False
+    for line in read(hook).splitlines():
+        s = line.strip()
+        if s and not s.startswith("#") and "wiki-guard" in s:
+            return True
+    return False
+
+
+def parse_github_repo(url: str) -> str:
+    m = GH_URL_RE.match((url or "").strip())
+    return m.group(1) if m else ""
+
+
+def check_private_remote(remote: str, allow_local: bool) -> tuple[bool, str]:
+    r = git("remote", "get-url", "--push", remote)
+    if r.returncode != 0 or not r.stdout.strip():
+        return False, f"no git push remote '{remote}' configured"
+    url = r.stdout.strip()
+    is_local = url.startswith("/") or url.startswith("file://") or url.startswith("./") or url.startswith("../")
+    if is_local:
+        if allow_local:
+            return True, "local remote allowed by flag"
+        return False, "local remote refused without --allow-local-remote"
+    slug = parse_github_repo(url)
+    if not slug:
+        return False, f"remote is not a recognized github.com repository: {url}"
+    if not shutil.which("gh"):
+        return False, "gh CLI not found; cannot verify GitHub repository is private"
+    try:
+        res = subprocess.run(
+            ["gh", "repo", "view", slug, "--json", "isPrivate"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, f"gh repo view failed: {e}"
+    if res.returncode != 0:
+        return False, f"gh repo view {slug} failed (exit {res.returncode})"
+    try:
+        data = json.loads(res.stdout)
+    except ValueError:
+        return False, "gh repo view returned invalid JSON"
+    if data.get("isPrivate") is True:
+        return True, f"verified private GitHub repository ({slug})"
+    return False, f"refusing to auto-commit: GitHub repository {slug} is public"
+
+
+def staged_entries() -> list[tuple[str, str]]:
+    """[(status, path)] for currently staged changes."""
+    r = git("diff", "--cached", "--name-status", "-z")
+    if r.returncode != 0:
+        return []
+    out, parts, i = [], r.stdout.split("\0"), 0
+    while i < len(parts):
+        st = parts[i]
+        i += 1
+        if not st or i >= len(parts):
+            break
+        p1 = parts[i]
+        i += 1
+        if st[0] in "RC" and i < len(parts):
+            p2 = parts[i]
+            i += 1
+            out.append((st, p2))
+        else:
+            out.append((st, p1))
+    return out
+
+
+def wiki_changes() -> list[str]:
+    """Unstaged or untracked changes strictly under wiki/ (never raw/, never deletions)."""
+    r = git("status", "--porcelain", "-z", "-uall", "--", "wiki")
+    if r.returncode != 0:
+        return []
+    out, parts, i = [], r.stdout.split("\0"), 0
+    while i < len(parts):
+        item = parts[i]
+        i += 1
+        if len(item) <= 3:
+            continue
+        status = item[:2]
+        path = item[3:]
+        if status[0] in "RC":
+            i += 1
+        if "D" in status:
+            continue
+        if path.startswith("wiki/"):
+            out.append(path)
+    return sorted(set(out))
+
+
+def recently_edited(paths: list[str], min_idle: int, now: float) -> list[str]:
+    if min_idle <= 0:
+        return []
+    fresh = []
+    for rel in paths:
+        p = ROOT / rel
+        try:
+            if now - p.stat().st_mtime < min_idle:
+                fresh.append(rel)
+        except OSError:
+            continue
+    return fresh
+
+
+def unpushed_non_wiki(remote: str, branch: str) -> tuple[bool, list[str]]:
+    """Return (can_verify, non_wiki_paths) for commits ahead of remote/branch.
+
+    Per P9, memory-commit must NEVER publish unpushed code or project-file commits.
+    """
+    ref = f"refs/remotes/{remote}/{branch}"
+    if git("rev-parse", "--verify", "--quiet", ref).returncode != 0:
+        return False, ["(no remote tracking ref)"]
+    r = git("diff", "--name-only", "-z", f"{ref}..HEAD")
+    if r.returncode != 0:
+        return False, ["(git diff failed)"]
+    paths = [p for p in r.stdout.split("\0") if p]
+    return True, [p for p in paths if not p.startswith("wiki/")]
+
+
+def is_ahead_of_remote(remote: str, branch: str) -> bool:
+    ref = f"refs/remotes/{remote}/{branch}"
+    if git("rev-parse", "--verify", "--quiet", ref).returncode != 0:
+        return True
+    r = git("rev-list", "--count", f"{ref}..HEAD")
+    return r.returncode != 0 or (r.stdout.strip().isdigit() and int(r.stdout.strip()) > 0)
+
+
+def record_push_failure(msg: str):
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        PUSH_ERR.write_text(f"{msg.strip()}\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def clear_push_failure():
+    try:
+        if PUSH_ERR.exists():
+            PUSH_ERR.unlink()
+    except OSError:
+        pass
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Opt-in automatic wiki/-only commit and push for private repos.")
+    ap.add_argument("--dry-run", action="store_true", help="check all gates and report without committing or pushing")
+    ap.add_argument("--min-idle", type=int, default=60, help="skip if a changed wiki/ file was edited within N seconds")
+    ap.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    ap.add_argument("--no-push", action="store_true", help="commit locally without pushing")
+    ap.add_argument("--allow-local-remote", action="store_true", help="allow local/file:// remotes (for tests)")
+    args = ap.parse_args()
+
+    if not args.dry_run and not os.environ.get("LLM_WIKI_ALLOW_TEST"):
+        if os.environ.get("ANTIGRAVITY_AGENT") or os.environ.get("CLAUDECODE"):
+            print("memory-commit: refused inside an AI agent session (timer-only per P9)", file=sys.stderr)
+            return 1
+
+    if not opt_in_enabled():
+        if args.dry_run:
+            print("memory-commit: skipped (auto_commit_memory is not true in config.yaml)")
+        return 0
+
+    gdir = git_dir()
+    if not gdir:
+        print("memory-commit: skipped (not a git repository)", file=sys.stderr)
+        return 1
+
+    lock_fh = open(gdir / "llm-wiki-memory-commit.lock", "w", encoding="utf-8")
+    try:
+        if fcntl is not None:
+            try:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("memory-commit: skipped (another memory-commit is running)")
+                return 0
+
+        busy = git_busy(gdir)
+        if busy:
+            print(f"memory-commit: skipped (git is busy: {busy})")
+            return 0
+
+        if not pre_commit_installed():
+            print("memory-commit: refused (executable pre-commit hook with wiki-guard is not installed)", file=sys.stderr)
+            return 1
+
+        if not args.no_push:
+            ok_priv, why = check_private_remote(args.remote, args.allow_local_remote)
+            if not ok_priv:
+                print(f"memory-commit: refused ({why})", file=sys.stderr)
+                return 1
+
+        already = staged_entries()
+        non_wiki_staged = [p for _, p in already if not p.startswith("wiki/")]
+        if non_wiki_staged:
+            print(f"memory-commit: skipped ({len(non_wiki_staged)} non-wiki file(s) staged)")
+            return 0
+        deleted_staged = [p for st, p in already if st.startswith("D")]
+        if deleted_staged:
+            print(f"memory-commit: skipped ({len(deleted_staged)} staged deletion(s) under wiki/)")
+            return 0
+
+        branch_r = git("rev-parse", "--abbrev-ref", "HEAD")
+        branch = branch_r.stdout.strip() if branch_r.returncode == 0 else ""
+
+        # If the owner pushed manually since an earlier failure, clear the stale note.
+        if PUSH_ERR.exists() and branch and branch != "HEAD" and not is_ahead_of_remote(args.remote, branch):
+            clear_push_failure()
+
+        changes = wiki_changes()
+        if not changes and not already:
+            if args.dry_run:
+                print("memory-commit: nothing to commit under wiki/")
+            return 0
+
+        now = time.time()
+        fresh = recently_edited(changes, args.min_idle, now)
+        if fresh:
+            print(f"memory-commit: skipped (recently modified within {args.min_idle}s: {', '.join(fresh[:5])})")
+            return 0
+
+        if args.dry_run:
+            print(f"memory-commit: would commit {len(changes)} wiki file(s): {', '.join(changes[:10])}")
+            return 0
+
+        if changes:
+            add = git("add", "--", *changes)
+            if add.returncode != 0:
+                print(f"memory-commit: git add failed (exit {add.returncode})", file=sys.stderr)
+                return 1
+
+        final_entries = staged_entries()
+        if not final_entries:
+            return 0
+        if any((not p.startswith("wiki/")) or st.startswith("D") for st, p in final_entries):
+            if changes:
+                git("reset", "--quiet", "HEAD", "--", *changes)
+            print("memory-commit: aborted (non-wiki or deleted path found in index)", file=sys.stderr)
+            return 1
+
+        stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+        msg = f"wiki: auto-save memory ({stamp})"
+        # Never pass --no-verify: the pre-commit secret scan and wiki-guard must run.
+        commit = git("commit", "-m", msg, timeout=60)
+        if commit.returncode != 0:
+            if changes:
+                git("reset", "--quiet", "HEAD", "--", *changes)
+            print(f"memory-commit: commit blocked/failed (exit {commit.returncode})", file=sys.stderr)
+            return 1
+
+        print(f"memory-commit: committed {len(final_entries)} wiki file(s)")
+
+        if args.no_push:
+            return 0
+
+        if not branch or branch == "HEAD":
+            record_push_failure("Memory auto-commit saved locally, but HEAD is detached so push was skipped.")
+            return 0
+
+        # P9 scope check: never push unpushed code or project-file commits alongside memory.
+        can_verify, extra = unpushed_non_wiki(args.remote, branch)
+        if not can_verify or extra:
+            record_push_failure(
+                f"Memory auto-commit saved locally ({stamp}), but push was skipped because {branch} has unpushed non-wiki changes."
+            )
+            print(f"memory-commit: push skipped (unpushed non-wiki changes on {branch})", file=sys.stderr)
+            return 0
+
+        push = git("push", args.remote, branch, timeout=120)
+        if push.returncode != 0:
+            record_push_failure(
+                f"Memory auto-commit saved locally ({stamp}), but git push to {args.remote}/{branch} failed (exit {push.returncode})."
+            )
+            print(f"memory-commit: push refused (local commit kept, exit {push.returncode})", file=sys.stderr)
+            return 0
+
+        clear_push_failure()
+        print(f"memory-commit: pushed to {args.remote}/{branch}")
+        return 0
+    finally:
+        lock_fh.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

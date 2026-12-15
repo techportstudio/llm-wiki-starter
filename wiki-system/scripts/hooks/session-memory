@@ -181,7 +181,9 @@ def handoff_ref(data):
     if not TERMINAL:
         return mtime(HANDOFF)
     at_start = read(session_file(data, "block")).strip()
-    return mtime(HANDOFF) if at_start and at_start != own_block_digest() else 0.0
+    if not at_start:
+        return mtime(HANDOFF)
+    return mtime(HANDOFF) if at_start != own_block_digest() else 0.0
 
 
 def clip(text, chars):
@@ -351,6 +353,9 @@ def start(data):
     stale = stale_memory()
     if stale:
         out += [stale, ""]
+    push_err = read(STATE / "memory-push-failed.txt").strip()
+    if push_err:
+        out += [f"Note: {push_err.splitlines()[0]}", ""]
     b = brief()
     if b:
         out += b + [""]

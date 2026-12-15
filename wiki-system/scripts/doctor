@@ -153,8 +153,12 @@ def main():
     print(f"Doctor: {ROOT} ({dt.date.today()})")
 
     print("1. Project")
+    is_kit = (ROOT / ".kit" / "MAINTAINING.md").exists() and bool(re.search(r"{{[A-Z_]+}}", cfg))
     if re.search(r"{{[A-Z_]+}}", cfg + read(ROOT / "AGENTS.md")):
-        warn("placeholders not filled: this is the kit, or new-project did not finish")
+        if is_kit:
+            info("kit repository (placeholders stay unfilled here)")
+        else:
+            warn("placeholders not filled: this is the kit, or new-project did not finish")
     else:
         ok("placeholders filled")
     v = re.search(r'kit_version:\s*"([^"]+)"', cfg)
@@ -205,7 +209,10 @@ def main():
             since = dt.datetime.fromtimestamp(ran).strftime("%Y-%m-%d") if ran else "never"
             msg = (f"hooks have not run here (last start: {since}) although commits were made later. Claude Code "
                    f"loads them only when started in this folder: cd {ROOT} && claude")
-            warn(msg) if ran or claude_work else info(msg + " (fine if only other tools work here)")
+            if is_kit:
+                info("kit repository: memory hooks stay inactive here (they run in projects)")
+            else:
+                warn(msg) if ran or claude_work else info(msg + " (fine if only other tools work here)")
     else:
         warn("session memory hooks missing from .claude/settings.json (copy it from the kit)")
     fc = foreign_claude_hooks(settings)
@@ -238,15 +245,21 @@ def main():
         name = note.stem[len("handoff-missing-"):]
         if not mark.exists() or read(mark).strip() == handoff_blocks.digest(handoff_blocks.own(blocks, name)):
             warn(f"terminal {name} ended without updating its handoff block (its next session will be told)")
+    push_err = ROOT / ".claude" / "state" / "memory-push-failed.txt"
+    if push_err.exists() and read(push_err).strip():
+        warn(read(push_err).strip().splitlines()[0])
     info("other tools (Codex, Gemini, local models) follow the reading order in AGENTS.md")
 
-    code, out = run([sys.executable, "wiki-system/scripts/sync-skills", "--check", "--quiet"])
-    if code != 0:
-        warn("wiki-system/scripts/sync-skills did not run")
-    elif out.strip():
-        warn("skills out of sync with skills/: run wiki-system/scripts/sync-skills")
+    if is_kit:
+        info("kit repository: skills are synced into projects by new-project / upgrade-project")
     else:
-        ok("approved skills loaded for Claude Code (.claude/skills) and Codex/Gemini (.agents/skills)")
+        code, out = run([sys.executable, "wiki-system/scripts/sync-skills", "--check", "--quiet"])
+        if code != 0:
+            warn("wiki-system/scripts/sync-skills did not run")
+        elif out.strip():
+            warn("skills out of sync with skills/: run wiki-system/scripts/sync-skills")
+        else:
+            ok("approved skills loaded for Claude Code (.claude/skills) and Codex/Gemini (.agents/skills)")
 
     print("4. Memory")
     handoff = WIKI / "handoff.md"
