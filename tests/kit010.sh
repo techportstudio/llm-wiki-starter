@@ -6,6 +6,7 @@ set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 export LLM_WIKI_SETTINGS="$TMP/settings"
+unset LLM_WIKI_TERMINAL
 PY="bash $KIT/wiki-system/scripts/py"
 step() { echo; echo "== $*"; }
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
@@ -176,5 +177,40 @@ for mode, want_input in (("start", "hello start"), ("note", "hello stop")):
 ' "$TMP/spy" "$TDIR" || fail "agy-hook did not forward transcript_path/harness/last_user_input"
 
 [ ! -e wiki-system/scripts/__pycache__ ] && [ ! -e wiki-system/scripts/hooks/__pycache__ ] || fail "__pycache__ created in project"
+
+step "upgrade-project: adds missing session config defaults without touching custom values"
+UP="$TMP/up"
+bash "$KIT/scripts/new-project" --name up-test --type web-app --owner Tester --dest "$UP" --git >/dev/null
+$PY -c '
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1]) / "config.yaml"
+t = p.read_text(encoding="utf-8")
+t = re.sub(r"(?ms)^session:\s*\n(?:[ \t]+.*\n?)*", "session: # project session settings\n  handoff_reminder_minutes: 45\n\n  stop_hook: remind\n\n", t)
+t = re.sub(r"kit_version:\s*\"[^\"]+\"", "kit_version: \"0.8.0\"", t, count=1)
+p.write_text(t, encoding="utf-8")
+' "$UP"
+up_out="$($PY "$KIT/scripts/upgrade-project" "$UP" --apply)" || fail "upgrade-project failed: $up_out"
+[ "$(grep -c '^session:' "$UP/config.yaml")" -eq 1 ] || fail "duplicate session: section created"
+[ "$(grep -c 'stop_hook:' "$UP/config.yaml")" -eq 1 ] || fail "duplicate stop_hook created across blank line"
+grep -q 'handoff_reminder_minutes: 45' "$UP/config.yaml" || fail "custom session value was overwritten"
+grep -q 'stop_hook: remind' "$UP/config.yaml" || fail "custom stop_hook after blank line was overwritten"
+grep -q 'start_max_chars: 9000' "$UP/config.yaml" || fail "missing start_max_chars not added on upgrade"
+grep -q 'checkpoint_minutes: 10' "$UP/config.yaml" || fail "missing checkpoint_minutes not added on upgrade"
+grep -q 'auto_commit_memory: false' "$UP/config.yaml" || fail "missing auto_commit_memory not added on upgrade"
+
+step "session-memory: named terminal without prior start falls back to handoff mtime"
+FB="$TMP/fb"
+bash "$KIT/scripts/new-project" --name fb-test --type web-app --owner Tester --dest "$FB" --git >/dev/null
+cd "$FB"
+g add -A && g commit -qm "base"
+sed -i.bak 's/stop_hook: quiet/stop_hook: remind/' config.yaml && rm -f config.yaml.bak
+mkdir -p src && echo "old" > src/older-untracked.py
+touch wiki/handoff.md; sleep 1
+echo "x" > src/only-new.py
+FBDIR="$(native "$FB")"
+out_fb="$(echo '{"session_id":"never-started"}' | LLM_WIKI_TERMINAL=t99 CLAUDE_PROJECT_DIR="$FBDIR" $PY wiki-system/scripts/hooks/session-memory stop)"
+grep -q 'src/only-new.py' <<<"$out_fb" || fail "fallback stop missed src/only-new.py: $out_fb"
+! grep -q 'src/older-untracked.py' <<<"$out_fb" || fail "fallback stop listed older files: $out_fb"
 
 echo; echo "ALL KIT 0.10 TESTS PASSED"

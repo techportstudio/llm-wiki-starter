@@ -184,6 +184,68 @@ def drop_sections(cfg, names):
     return "".join(out)
 
 
+def _session_section_span(text):
+    """Find (header_idx, body_start_idx, body_end_idx, inline_rest) for top-level 'session:' in lines.
+    Handles inline comments ('session: # ...'), 'session: {}', and blank lines inside the section."""
+    lines = text.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        m = re.match(r"^session:[ \t]*(.*?)\r?\n?$", line)
+        if not m:
+            continue
+        rest = re.sub(r"\s*#.*$", "", m.group(1)).strip()
+        j = i + 1
+        while j < len(lines):
+            ln = lines[j]
+            if not ln.strip():
+                j += 1
+                continue
+            if ln.startswith((" ", "\t")):
+                j += 1
+                continue
+            # Top-level comment or next top-level key ends the section.
+            break
+        return lines, i, i + 1, j, rest
+    return lines, None, None, None, ""
+
+
+def sync_session_config(cfg, kit_cfg):
+    """Add missing direct default keys from the kit's session: section without touching existing values.
+    Preserves custom values, blank lines, and inline comments. Returns (updated_cfg, added_keys)."""
+    kit_lines, ki, ks, ke, _ = _session_section_span(kit_cfg)
+    if ki is None:
+        return cfg, []
+    # Only collect direct 2-space child keys of session: (never flatten deeper nested keys).
+    defaults = []
+    for line in kit_lines[ks:ke]:
+        m = re.match(r"^  ([A-Za-z_][\w-]*):", line)
+        if m:
+            defaults.append((m.group(1), line.rstrip("\r\n")))
+    if not defaults:
+        return cfg, []
+    proj_lines, pi, ps, pe, rest = _session_section_span(cfg)
+    if pi is not None:
+        if rest == "{}":
+            proj_lines[pi] = "session:\n"
+        existing = set()
+        for line in proj_lines[ps:pe]:
+            m = re.match(r"^[ \t]+([A-Za-z_][\w-]*):", line)
+            if m:
+                existing.add(m.group(1))
+        missing = [(k, l) for k, l in defaults if k not in existing]
+        if not missing:
+            return cfg, []
+        insert_at = pe
+        while insert_at > ps and not proj_lines[insert_at - 1].strip():
+            insert_at -= 1
+        if insert_at > 0 and not proj_lines[insert_at - 1].endswith("\n"):
+            proj_lines[insert_at - 1] += "\n"
+        added_lines = [l + "\n" for _, l in missing]
+        new_lines = proj_lines[:insert_at] + added_lines + proj_lines[insert_at:]
+        return "".join(new_lines), [k for k, _ in missing]
+    block = "\nsession:\n" + "\n".join(l for _, l in defaults) + "\n"
+    return cfg.rstrip("\n") + "\n" + block, [k for k, _ in defaults]
+
+
 def project_owned(rel):
     return any(rel == p or (p.endswith("/") and rel.startswith(p)) for p in PROJECT_OWNED)
 
@@ -305,7 +367,8 @@ def main(args):
     if not cfg_path.exists() or not (dest / "AGENTS.md").exists():
         die(f"not a project made with this kit: {dest}")
     cfg = cfg_path.read_text(encoding="utf-8")
-    old, new = version_of(cfg), version_of((KIT / "config.yaml").read_text(encoding="utf-8"))
+    kit_cfg = (KIT / "config.yaml").read_text(encoding="utf-8")
+    old, new = version_of(cfg), version_of(kit_cfg)
     if re.search(r"{{[A-Z_]+}}", cfg) or not old:
         die("the project's config.yaml has no filled kit_version")
     if vtuple(old) > vtuple(new):
@@ -388,7 +451,8 @@ def main(args):
         base = fill(base, values, rel) if base is not None else None
         unedited = same_text(base, target.read_bytes()) and not memory_page(rel)
         plan["remove" if unedited else "keep"].append((rel, None))
-    new_cfg = drop_sections(cfg, RETIRED_CONFIG)
+    dropped_cfg = drop_sections(cfg, RETIRED_CONFIG)
+    new_cfg, added_cfg_keys = sync_session_config(dropped_cfg, kit_cfg)
 
     for kind, label in (("add", "add"), ("replace", "update (unedited)"),
                         ("merge", "new 0.6.0 version, your lines kept at the end"),
@@ -398,8 +462,10 @@ def main(args):
                         ("remove", "remove (no longer in the kit)"), ("keep", "no longer in the kit, edited by you: kept")):
         for rel, _ in plan[kind]:
             print(f"  {label:<40} {rel}")
-    if new_cfg != cfg:
+    if dropped_cfg != cfg:
         print(f"  {'config.yaml: remove retired section(s)':<40} {', '.join(RETIRED_CONFIG)}")
+    if added_cfg_keys:
+        print(f"  {'config.yaml: add new default key(s)':<40} {', '.join(added_cfg_keys)}")
     hook_notes = move_hooks(dest, commit, dest / ".kit-backup" / TODAY, apply=False,
                             settings_replaced=any(r == ".claude/settings.json" for r, _ in plan["replace"]))
     for n in hook_notes:
@@ -461,8 +527,10 @@ def main(args):
                  + (f"new versions with the project's own lines kept at the end: {', '.join(r for r, _ in plan['merge'])}; "
                     if plan["merge"] else "") +
                  f"backups in .kit-backup/{TODAY}/.\n")
-        if new_cfg != cfg:
+        if dropped_cfg != cfg:
             fh.write("- config.yaml: removed retired section(s): " + ", ".join(RETIRED_CONFIG) + "\n")
+        if added_cfg_keys:
+            fh.write("- config.yaml: added default session key(s): " + ", ".join(added_cfg_keys) + "\n")
         if plan["keep"]:
             fh.write("- No longer in the kit but edited by you (kept; delete or keep): "
                      + ", ".join(rel for rel, _ in plan["keep"]) + "\n")

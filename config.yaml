@@ -35,6 +35,7 @@ session:
   stop_hook: quiet               # quiet: never interrupts, notes work for the next start; remind: in-session reminders
   handoff_reminder_minutes: 30   # Claude Code hook reminds to update wiki/handoff.md; 0 = off
   chat_review_after_messages: 8  # after this many owner messages with nothing saved, one check for decisions; 0 = off
+  auto_commit_memory: false      # opt-in: timer script (memory-commit) commits/pushes wiki/ only in private repos
 
 # Step adapters: which tool or provider handles each workflow step.
 # "manual" means the agent does it in chat with no external service.
