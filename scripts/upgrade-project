@@ -73,16 +73,23 @@ def git(*args):
     return r.stdout if r.returncode == 0 else None
 
 
-def base_commit(old):
-    """Newest kit commit (first-parent history) whose config.yaml has kit_version == old."""
+def base_commits(old):
+    """All kit commits (first-parent history, newest first) whose config.yaml has kit_version == old."""
     out = git("rev-list", "--first-parent", "HEAD")
     if not out:
-        return None
+        return []
+    matches = []
     for c in out.decode().split():
         cfg = git("show", f"{c}:config.yaml")
         if cfg is not None and version_of(cfg.decode("utf-8", "replace")) == old:
-            return c
-    return None
+            matches.append(c)
+    return matches
+
+
+def base_commit(old):
+    """Newest kit commit (first-parent history) whose config.yaml has kit_version == old."""
+    commits = base_commits(old)
+    return commits[0] if commits else None
 
 
 HOOK_FILES = {".claude/settings.json": "claude_hooks", ".agents/hooks.json": "agy_hooks"}
@@ -374,7 +381,8 @@ def main(args):
     if vtuple(old) > vtuple(new):
         die(f"project is on {old}, newer than this kit ({new}); update the kit first (git pull)")
     values = project_values(cfg)
-    commit = base_commit(old)
+    old_commits = base_commits(old)
+    commit = old_commits[0] if old_commits else None
     dirty = subprocess.run(["git", "-C", str(dest), "status", "--porcelain"], capture_output=True,
                            text=True, stdin=subprocess.DEVNULL)
     print(f"Upgrade {dest.name}: kit {old} -> {new}{'' if apply else '  (preview; add --apply to do it)'}")
@@ -426,7 +434,15 @@ def main(args):
                     plan["join"].append((rel, joined))
                 continue
         if same_text(base, new_data):
-            plan["same"].append((rel, None))   # the kit did not change it; your edits stay
+            # If version `old` spanned multiple kit commits, check whether the project has an
+            # unedited copy from an earlier commit of `old` that now differs from `new_data`.
+            if not same_text(cur, new_data) and not memory_page(rel) and any(
+                same_text(fill(old_source(c, rel), values, rel) if old_source(c, rel) is not None else None, cur)
+                for c in old_commits[1:]
+            ):
+                plan["replace"].append((rel, new_data))
+            else:
+                plan["same"].append((rel, None))   # the kit did not change it; your edits stay
         elif same_text(base, cur) and not memory_page(rel):
             plan["replace"].append((rel, new_data))
         elif rel in SPLIT_FILES and base is not None and vtuple(old) < (0, 6, 0):

@@ -3,6 +3,12 @@
 What changed in each version of the kit. This file is for the kit itself and is not copied
 into projects. To bring a project up to date, run `scripts/upgrade-project` (`--help` explains it).
 
+## 0.10.1 (2026-12-15)
+**Automatic wiki memory commits & session-start push alerts.**
+- **Opt-in `wiki-system/scripts/memory-commit`:** host-timer script (never run by AI agents) that commits and pushes `wiki/`-only changes in verified private GitHub repositories when `auto_commit_memory: true` in `config.yaml`, with pre-commit hook enforcement, push-scope guard, and non-blocking `flock`.
+- **Session-start push alert:** `wiki-system/scripts/hooks/session-memory` surfaces `.claude/state/memory-push-failed.txt` at session start if a background memory push failed.
+- **Upgrade & doctor fixes:** `upgrade-project` syncs missing `session:` defaults; `doctor` cleanly handles the kit template repo itself; `handoff_ref()` falls back cleanly on single-block handoffs.
+
 ## 0.10.0 (2026-12-14)
 **The memory works out of sight.** Nothing new to learn; the hooks protect more and get in the way less.
 - **Checkpoints.** About every `checkpoint_minutes` (default 10) the stop hook writes a small new
