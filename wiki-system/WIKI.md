@@ -27,7 +27,7 @@ Claude Code loads steps 1-3 at session start only when started in the project fo
 - Page types in `wiki/topics/` (front matter `type`): entity (a person, company, product,
   tool), concept (an idea or system), comparison, synthesis; each with a one-line `summary`.
 - `wiki-system/`: this system (rules, `prompts/`, `templates/`, `skills/`, `scripts/`). Kit files.
-- Approved skills are copied to `.claude/skills/` and `.agents/skills/` by `sync-skills`; never edit copies.
+- Approved skills are symlinked to `.claude/skills/` and `.agents/skills/` by `sync-skills` (copied only when the OS refuses symlinks); edit only the originals in `skills/`.
 
 ## Memory rules
 1. Never delete memory: wiki entries (D-, L-, T-, SRC-, log headings), wiki pages or `raw/` files.

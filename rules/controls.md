@@ -20,5 +20,5 @@ Update this table only with evidence (command run and result).
 | Exfiltration guard | S4 | wiki-system/WIKI.md memory rule 4 | Policy only | | No network control |
 | Package and execution approval | S5, S6 | rules/security.md | Policy only | | Depends on the agent tool's own permission settings |
 | Ask before recording a decision | Decisions | wiki-system/WIKI.md "Decisions" section | Policy only | | |
-| Only reviewed skills load in AI tools | S5, S6 | `wiki-system/scripts/sync-skills` | Shipped on | | Copies `wiki-system/skills/`, `skills/own/` and reviewed `skills/github/` entries only |
+| Only reviewed skills load in AI tools | S5, S6 | `wiki-system/scripts/sync-skills` | Shipped on | | Symlinks (or copies when symlinks are unavailable) `wiki-system/skills/`, `skills/own/` and reviewed `skills/github/` entries only |
 | Self-contained project | S9 | No link or sync script ships with the kit (since 0.5.0) | Policy only | | Nothing in the kit connects to an outside knowledge base |

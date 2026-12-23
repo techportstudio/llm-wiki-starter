@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
 """Make the wiki system's skills and approved skills from skills/ load automatically in Claude Code, Codex and Gemini CLI.
 
-Usage: wiki-system/scripts/sync-skills            copy approved skills into .claude/skills/ and .agents/skills/
+Usage: wiki-system/scripts/sync-skills            link approved skills into .claude/skills/ and .agents/skills/
        wiki-system/scripts/sync-skills --check    show what would change, change nothing
        wiki-system/scripts/sync-skills --quiet    print only changes (used by the session-start hook)
+       wiki-system/scripts/sync-skills --copy     copy folders instead of symlinking
 
 Approved means:
   wiki-system/skills/<name>/SKILL.md  the wiki system's own skills (kit)
   skills/own/<name>/SKILL.md     every folder (this folder is protected: owner-approved)
   skills/github/<name>/SKILL.md  only if skills/github/README.md has a row for <name>
                                  with the "Reviewed by" column filled in
-Copies go to .claude/skills/<name>/ (Claude Code) and .agents/skills/<name>/ (Codex CLI and
-Gemini CLI), each with a .from-kit marker. They are committed with the project, so a
-fresh clone on another computer has them without running anything. Folders there without the
-marker are yours and are never touched. A copy whose source was removed or is no longer
-approved is removed. skills/ itself is never changed.
+Links go to .claude/skills/<name> (Claude Code) and .agents/skills/<name> (Codex CLI and
+Gemini CLI) as relative symlinks pointing directly to the single source folder in skills/
+or wiki-system/skills/. If the OS refuses symlinks (e.g. Windows without Developer Mode) or
+--copy is passed, falls back to copying with a .from-kit marker. User-owned folders there
+are never touched. Links/copies whose source was removed or is no longer approved are removed.
+skills/ itself is never changed.
 """
+import os
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +30,15 @@ SRC = ROOT / "skills"
 DESTS = [ROOT / ".claude" / "skills", ROOT / ".agents" / "skills"]
 MARK = ".from-kit"
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+KIT_SKILL_BASES = (ROOT / "wiki-system" / "skills", SRC / "own", SRC / "github")
+
+
+def _is_under(path, base):
+    try:
+        path.relative_to(base)
+        return True
+    except ValueError:
+        return False
 
 
 def reviewed_github():
@@ -70,35 +83,130 @@ def same(a, b):
     return fa == fb and all((a / f).read_bytes() == (b / f).read_bytes() for f in fa)
 
 
+def _target_in_kit(dest, raw_target):
+    try:
+        target = (dest.parent / raw_target).resolve(strict=False)
+    except OSError:
+        return False
+    return any(_is_under(target, base.resolve(strict=False)) for base in KIT_SKILL_BASES)
+
+
+def is_kit_symlink(dest):
+    """True when `dest` is a symlink pointing into skills/ or wiki-system/skills/."""
+    if not dest.is_symlink():
+        return False
+    try:
+        return _target_in_kit(dest, os.readlink(dest))
+    except OSError:
+        return False
+
+
+def is_kit_symlink_stub(dest):
+    """True when git checked out a committed skill symlink as a plain text file (Windows core.symlinks=false)."""
+    if dest.is_symlink() or not dest.is_file():
+        return False
+    try:
+        if dest.stat().st_size > 256:
+            return False
+        raw = dest.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    if not raw or "\n" in raw:
+        return False
+    return _target_in_kit(dest, raw)
+
+
+def is_kit_managed(dest):
+    return (
+        is_kit_symlink(dest)
+        or is_kit_symlink_stub(dest)
+        or (dest.is_dir() and not dest.is_symlink() and (dest / MARK).exists())
+    )
+
+
+def symlinks_supported():
+    """Return True if this OS/user can create directory symlinks."""
+    if os.name != "nt":
+        return True
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            probe_src = Path(td) / "src"
+            probe_src.mkdir()
+            probe_lnk = Path(td) / "lnk"
+            os.symlink("src", probe_lnk, target_is_directory=True)
+            return probe_lnk.is_symlink()
+    except (OSError, NotImplementedError):
+        return False
+
+
+def remove_entry(dest):
+    if dest.is_symlink() or dest.is_file():
+        dest.unlink()
+    elif dest.is_dir():
+        shutil.rmtree(dest)
+
+
+def link_or_copy(src, dest, use_symlinks=True):
+    """Create a relative symlink dest -> src; fall back to atomic copytree + .from-kit if OS refuses."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if use_symlinks:
+        rel_target = os.path.relpath(src, dest.parent)
+        try:
+            os.symlink(rel_target, dest, target_is_directory=True)
+            return "link"
+        except (OSError, NotImplementedError):
+            pass
+    tmp = dest.parent / f".{dest.name}.tmp-{os.getpid()}"
+    if tmp.exists() or tmp.is_symlink():
+        remove_entry(tmp)
+    try:
+        shutil.copytree(src, tmp, symlinks=False)
+        (tmp / MARK).write_text(f"skills/{src.parent.name}/{src.name}\n", encoding="utf-8")
+        tmp.rename(dest)
+    except Exception:
+        if tmp.exists() or tmp.is_symlink():
+            remove_entry(tmp)
+        raise
+    return "copy"
+
+
 def main(args):
     if "-h" in args or "--help" in args:
         print(__doc__)
         return 0
-    check, quiet = "--check" in args, "--quiet" in args
+    check, quiet, force_copy = "--check" in args, "--quiet" in args, "--copy" in args
+    use_symlinks = (not force_copy) and symlinks_supported()
     want, skipped = approved()
     changes, notes = [], []
     for base in DESTS:
         where = base.relative_to(ROOT).as_posix()
         for name, src in want.items():
             dest = base / name
-            if dest.exists() and not (dest / MARK).exists():
+            exists = dest.exists() or dest.is_symlink()
+            if exists and not is_kit_managed(dest):
                 notes.append(f"kept your own {where}/{name} (not from the kit); rename one of them")
                 continue
-            if dest.exists() and same(src, dest):
+            rel_target = os.path.relpath(src, base)
+            if use_symlinks and dest.is_symlink():
+                try:
+                    if os.readlink(dest) == rel_target and dest.exists():
+                        continue
+                except OSError:
+                    pass
+            elif (not use_symlinks) and dest.is_dir() and not dest.is_symlink() and (dest / MARK).exists() and same(src, dest):
                 continue
-            changes.append(f"{'update' if dest.exists() else 'add'} {where}/{name} (from {src.parent.relative_to(ROOT).as_posix()}/{name})")
+            verb = "link" if use_symlinks else ("update" if exists else "add")
+            changes.append(f"{verb} {where}/{name} -> {src.parent.relative_to(ROOT).as_posix()}/{name}")
             if not check:
-                if dest.exists():
-                    shutil.rmtree(dest)
-                base.mkdir(parents=True, exist_ok=True)
-                shutil.copytree(src, dest, symlinks=False)
-                (dest / MARK).write_text(f"skills/{src.parent.name}/{name}\n", encoding="utf-8")
+                if exists:
+                    remove_entry(dest)
+                link_or_copy(src, dest, use_symlinks=use_symlinks)
         if base.is_dir():
-            for dest in sorted(p for p in base.iterdir() if p.is_dir() and (p / MARK).exists()):
-                if dest.name not in want:
+            for dest in sorted(base.iterdir()):
+                if is_kit_managed(dest) and dest.name not in want:
                     changes.append(f"remove {where}/{dest.name} (source removed or no longer approved)")
                     if not check:
-                        shutil.rmtree(dest)
+                        remove_entry(dest)
     for line in changes:
         print(f"  {'would ' if check else ''}{line}")
     if not quiet:

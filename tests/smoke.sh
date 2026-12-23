@@ -21,6 +21,16 @@ ls wiki/proposals/ | grep -qv '^README.md$' && fail "unexpected draft in wiki/pr
 [ -f .claude/skills/ingest-source/SKILL.md ] || fail "Claude skill not synced"
 cmp -s .git/hooks/pre-commit wiki-system/scripts/hooks/pre-commit || fail "pre-commit check not installed by --git"
 [ -f .agents/skills/ingest-source/SKILL.md ] || fail "Codex/Gemini skill not synced"
+if [ "$(uname -s)" != "MINGW"* ] && [ "$(uname -s)" != "MSYS"* ]; then
+  [ -L .claude/skills/ingest-source ] && [ -L .agents/skills/ingest-source ] || fail "skills should be symlinks on POSIX"
+  [ "$(readlink .claude/skills/ingest-source)" = "../../wiki-system/skills/ingest-source" ] || fail "unexpected Claude symlink target"
+  [ -z "$($PY wiki-system/scripts/sync-skills --check --quiet)" ] || fail "sync-skills not idempotent on symlinks"
+  $PY wiki-system/scripts/sync-skills --copy --quiet
+  [ ! -L .claude/skills/ingest-source ] && [ -f .claude/skills/ingest-source/.from-kit ] || fail "--copy fallback did not create copy"
+  [ -z "$($PY wiki-system/scripts/sync-skills --copy --check --quiet)" ] || fail "--copy fallback not idempotent"
+  $PY wiki-system/scripts/sync-skills --quiet
+  [ -L .claude/skills/ingest-source ] || fail "sync-skills did not upgrade copy back to symlink"
+fi
 [ ! -e scripts ] && [ ! -e prompts ] && [ ! -e wiki/_templates ] && [ ! -e rules/safety.md ] && [ ! -e .github ] && [ ! -e tests ] && [ ! -e CHANGELOG.md ] && [ ! -e FAQ.md ] && [ ! -e STRUCTURE.md ] || fail "kit-only files copied"
 
 grep -q 'wiki-system/WIKI.md' AGENTS.md && [ "$(wc -l < AGENTS.md)" -lt 50 ] || fail "AGENTS.md is not the short project file"
@@ -189,7 +199,7 @@ rm -f src/blocks.py .claude/state/handoff-missing-t5.*; cp "$TMP/handoff.keep" w
 step "kit 0.10: checkpoints, start text limit, time limit"
 rm -f .claude/state/block-*; cp wiki/handoff.md "$TMP/handoff.keep10"; cp config.yaml "$TMP/config.keep10"; cp wiki/decisions.md "$TMP/decisions.keep10"
 mkdir -p src
-printf '{"type":"user","message":{"content":"fix the login, key sk-abcdefghijklmnopqrstuvwx"}}\n{"type":"assistant","message":{"content":[{"type":"text","text":"Fixing it."},{"type":"tool_use","name":"Edit","input":{"file_path":"%s/src/mine10.py"}}]}}\n' "$(native "$TMP/p")" > "$TMP/tr10.jsonl"
+printf '{"type":"user","message":{"content":"fix the login, key %s%s"}}\n{"type":"assistant","message":{"content":[{"type":"text","text":"Fixing it."},{"type":"tool_use","name":"Edit","input":{"file_path":"%s/src/mine10.py"}}]}}\n' "sk-" "abcdefghijklmnopqrstuvwx" "$(native "$TMP/p")" > "$TMP/tr10.jsonl"
 echo '{"session_id":"k10a"}' | LLM_WIKI_TERMINAL=t5 $PY wiki-system/scripts/hooks/session-memory start >/dev/null
 echo '{"session_id":"k10b"}' | LLM_WIKI_TERMINAL=t6 $PY wiki-system/scripts/hooks/session-memory start >/dev/null
 sleep 1; echo a > src/mine10.py; echo b > src/other10.py

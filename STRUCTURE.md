@@ -153,8 +153,8 @@ my-project/
 |---|---|---|
 | `skills/own/` | Your own skills, one folder with a `SKILL.md` each | Protected |
 | `skills/github/` | Downloaded skills and their review table; unreviewed ones never load | Protected |
-| `.claude/skills/` | Copies Claude Code loads | `sync-skills` |
-| `.agents/skills/` | Copies Codex and Gemini CLI load | `sync-skills` |
+| `.claude/skills/` | Symlinks (or copies when symlinks are unavailable) Claude Code loads | `sync-skills` |
+| `.agents/skills/` | Symlinks (or copies when symlinks are unavailable) Codex and Gemini CLI load | `sync-skills` |
 | `.claude/settings.json` | Claude Code hooks: memory at start, handoff reminders, path protection | Kit |
 
 ### The wiki system: `wiki-system/` (kit files)
@@ -178,7 +178,7 @@ not the kit's top-level `scripts/`.
 | `scripts/cleanup` | Monthly: moves old log entries and done tasks to `wiki/archive/` |
 | `scripts/digest` | Short summary: recent log, open proposals, pending decisions |
 | `scripts/setup-security` | Checks secret protection; installs the commit check |
-| `scripts/sync-skills` | Copies approved skills to `.claude/skills/` and `.agents/skills/` |
+| `scripts/sync-skills` | Symlinks (or copies on Windows without symlinks) approved skills to `.claude/skills/` and `.agents/skills/` |
 | `scripts/py` | Runs the Python scripts with whichever Python 3 is installed |
 | `scripts/hooks/session-memory` | Claude Code: loads the memory at start (within `start_max_chars`), notes unrecorded work, writes local checkpoints |
 | `scripts/checkpoints.py` | Local checkpoints per terminal (`.claude/state/checkpoints/`, outside git): what a closed chat was doing |
